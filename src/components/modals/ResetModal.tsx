@@ -16,6 +16,7 @@ import {
   FolderLock
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
+import { triggerSafeBlobDownload } from '../../utils/fileSecurity';
 
 interface ResetModalProps {
   isOpen: boolean;
@@ -24,7 +25,7 @@ interface ResetModalProps {
 }
 
 export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSuccess }) => {
-  const { resetWithPin, exportDatabaseJson, transactions } = useAccounting();
+  const { resetWithPin, exportDatabaseJson, transactions, isDemoMode, resetDemoData } = useAccounting();
   const [pin, setPin] = useState('');
   const [confirmText, setConfirmText] = useState('');
   const [showPin, setShowPin] = useState(false);
@@ -44,15 +45,11 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
   const handleDownloadBackup = () => {
     try {
       const jsonStr = exportDatabaseJson();
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `spectra_backup_pre_reset_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      triggerSafeBlobDownload(
+        jsonStr,
+        'application/json',
+        `spectra_backup_pre_reset_${new Date().toISOString().slice(0, 10)}.json`
+      );
       setBackupDownloaded(true);
     } catch (e: any) {
       setErrorMsg('Gagal mengunduh cadangan: ' + e?.message);
@@ -70,11 +67,13 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
 
     setIsSubmitting(true);
     try {
-      const res = await resetWithPin(pin, {
-        confirmCode: 'RESET-SPECTRA',
-        clearDrive: !preserveDrive,
-        zeroAccounts: true
-      });
+      const res = isDemoMode
+        ? await resetDemoData()
+        : await resetWithPin(pin, {
+            confirmCode: 'RESET-SPECTRA',
+            clearDrive: !preserveDrive,
+            zeroAccounts: true
+          });
 
       if (res.success) {
         setIsSuccess(true);
@@ -284,13 +283,19 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 space-y-1">
               <p className="font-bold flex items-center space-x-1">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>PERINGATAN TINDAKAN KRITIS: RESET PEMBUKUAN</span>
+                <span>
+                  {isDemoMode
+                    ? 'RESET SANDBOX DEMO KLIEN (TERISOLASI)'
+                    : 'PERINGATAN TINDAKAN KRITIS: RESET PEMBUKUAN'}
+                </span>
               </p>
               <p>
-                Tindakan ini akan <b>menghapus seluruh transaksi jurnal ({transactions.length} transaksi)</b> dan <b>me-nol-kan saldo awal akun (Rp 0)</b> untuk memulai periode baru.
+                {isDemoMode
+                  ? `Tindakan ini hanya membersihkan ${transactions.length} transaksi simulasi demo & menolkan saldo demo di browser ini. Data Production aman 100%.`
+                  : <>Tindakan ini akan <b>menghapus seluruh transaksi jurnal ({transactions.length} transaksi)</b> dan <b>me-nol-kan saldo awal akun (Rp 0)</b> untuk memulai periode baru.</>}
               </p>
               <p className="text-[11px] text-rose-700 font-medium">
-                🛡️ <b>Yang tetap aman:</b> 76 Akun Bagan Perkiraan (COA), Rekanan, Pengguna sistem, dan Pengaturan Perusahaan.
+                🛡️ <b>Yang tetap aman:</b> {isDemoMode ? 'Database Supabase Production, Google Drive & Spreadsheet resmi tidak tersentuh.' : '76 Akun Bagan Perkiraan (COA), Rekanan, Pengguna sistem, dan Pengaturan Perusahaan.'}
               </p>
             </div>
 
@@ -319,49 +324,53 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
               </button>
             </div>
 
-            {/* Opsi Google Drive */}
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={preserveDrive}
-                  onChange={e => setPreserveDrive(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                />
-                <div className="text-xs">
-                  <span className="font-bold text-slate-800 block">Pertahankan berkas di Google Drive (Direkomendasikan)</span>
-                  <span className="text-[11px] text-slate-500 block">
-                    Data transaksi di Spreadsheet akan dikosongkan (A6:K), namun dokumen nota asli di Google Drive tetap tersimpan aman.
-                  </span>
-                </div>
-              </label>
-            </div>
+            {/* Opsi Google Drive (Hanya pada Mode Production) */}
+            {!isDemoMode && (
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preserveDrive}
+                    onChange={e => setPreserveDrive(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                  />
+                  <div className="text-xs">
+                    <span className="font-bold text-slate-800 block">Pertahankan berkas di Google Drive (Direkomendasikan)</span>
+                    <span className="text-[11px] text-slate-500 block">
+                      Data transaksi di Spreadsheet akan dikosongkan (A6:K), namun dokumen nota asli di Google Drive tetap tersimpan aman.
+                    </span>
+                  </div>
+                </label>
+              </div>
+            )}
 
             {/* Input PIN & Konfirmasi Teks */}
             <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  1. Masukkan PIN Otorisasi Reset:
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPin ? 'text' : 'password'}
-                    required
-                    maxLength={12}
-                    value={pin}
-                    onChange={e => setPin(e.target.value)}
-                    placeholder="Masukkan PIN Keamanan (Bawaan: 1234)"
+              {!isDemoMode && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    1. Masukkan PIN Otorisasi Reset:
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPin ? 'text' : 'password'}
+                      required={!isDemoMode}
+                      maxLength={12}
+                      value={pin}
+                      onChange={e => setPin(e.target.value)}
+                      placeholder="Masukkan PIN Keamanan"
                     className="w-full text-center tracking-widest text-base font-mono border-2 border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:border-rose-600 focus:outline-none focus:ring-1 focus:ring-rose-600 bg-white"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPin(!showPin)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPin(!showPin)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">

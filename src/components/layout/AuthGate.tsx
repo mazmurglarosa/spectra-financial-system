@@ -10,7 +10,7 @@ import {
   Upload,
   User as UserIcon
 } from 'lucide-react';
-import { useAccounting, DEFAULT_SUPERADMIN } from '../../context/AccountingContext';
+import { useAccounting } from '../../context/AccountingContext';
 import { User } from '../../types/accounting';
 import { PRESET_BACKGROUNDS } from '../../views/WebAppearanceView';
 import { compressImage } from '../../lib/imageCompressor';
@@ -20,10 +20,10 @@ interface AuthGateProps {
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
-  const { login, register, settings } = useAccounting();
+  const { login, register, settings, enterDemoMode } = useAccounting();
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
-  const [username, setUsername] = useState('mazmur.larosa');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -324,7 +324,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                   required 
                   value={username}
                   onChange={e => setUsername(e.target.value)}
-                  placeholder="mazmur.larosa" 
+                  placeholder="Username atau ID Korporat" 
                   className="w-full bg-[#eef4ff] hover:bg-[#e7efff] focus:bg-white border border-blue-200/90 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100 focus:outline-none transition-all font-medium"
                 />
               </div>
@@ -380,21 +380,28 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                 </div>
               </div>
 
-              {/* Quick Actions & Registration */}
-              <div className="pt-2 border-t border-slate-100 flex flex-col items-center gap-2">
+              {/* Quick Actions, Client Demo Mode & Registration */}
+              <div className="pt-2 border-t border-slate-100 flex flex-col items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const demoUser = enterDemoMode();
+                    startTransition(demoUser);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <span>Masuk Mode Demo Klien (Data Simulasi Aman)</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+                <p className="text-[11px] text-slate-500 text-center leading-snug">
+                  Mode Demo menggunakan data contoh terisolasi di browser. Tidak terhubung ke pembukuan Production.
+                </p>
                 <button 
                   type="button" 
                   onClick={() => { setAuthTab('register'); setAlertInfo(null); }}
                   className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
                 >
                   Belum memiliki akun? Daftar Akun Baru
-                </button>
-                <button 
-                  type="button"
-                  onClick={() => startTransition(DEFAULT_SUPERADMIN)}
-                  className="text-[11px] text-slate-400 hover:text-slate-600 underline cursor-pointer"
-                >
-                  Lewati Login (Masuk Langsung sebagai Administrator)
                 </button>
               </div>
 

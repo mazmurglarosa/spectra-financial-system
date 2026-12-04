@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { 
   Account, 
   Transaction, 
@@ -40,6 +40,19 @@ import {
   pushMultipleAccountsToSupabase,
   deleteAccountFromSupabase
 } from '../lib/supabase';
+import {
+  isDemoModeActive,
+  setDemoModeActive,
+  DEMO_STORAGE_KEYS,
+  DEMO_USER,
+  DEMO_COMPANY_SETTINGS,
+  createDemoAccounts,
+  createDemoContacts,
+  createDemoTransactions,
+  createDemoInitialLogs,
+  initializeDemoStorage,
+  clearDemoWorkspaceData
+} from '../services/demoModeService';
 
 export interface SyncStatus {
   isLive: boolean;
@@ -164,6 +177,13 @@ interface AccountingContextType {
   fiscalTaxCalc: CorporateTaxCalculation;
   updateFiscalState: (updater: Partial<FiscalState> | ((prev: FiscalState) => FiscalState)) => void;
   resetFiscalState: () => void;
+
+  // Client Demo Mode (Isolated Sandbox)
+  isDemoMode: boolean;
+  enterDemoMode: () => User;
+  exitDemoMode: () => Promise<void>;
+  resetDemoData: () => Promise<{ success: boolean; status?: 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED'; message: string; deletedTransactionsCount?: number; spreadsheetReset?: boolean; recoveryProcedure?: string }>;
+  reloadDemoSampleData: () => void;
 }
 
 const STORAGE_KEYS = {
@@ -179,7 +199,37 @@ const STORAGE_KEYS = {
   FISCAL: 'spectra_fiscal_reconciliation_v1'
 };
 
+const DEMO_KEY_MAP: Record<string, string> = {
+  [STORAGE_KEYS.ACCOUNTS]: DEMO_STORAGE_KEYS.ACCOUNTS,
+  [STORAGE_KEYS.TRANSACTIONS]: DEMO_STORAGE_KEYS.TRANSACTIONS,
+  [STORAGE_KEYS.CONTACTS]: DEMO_STORAGE_KEYS.CONTACTS,
+  [STORAGE_KEYS.SETTINGS]: DEMO_STORAGE_KEYS.SETTINGS,
+  [STORAGE_KEYS.LOGS]: DEMO_STORAGE_KEYS.LOGS,
+  [STORAGE_KEYS.FISCAL]: 'spectra_demo_fiscal_v1',
+  [STORAGE_KEYS.COMPLAINTS]: 'spectra_demo_complaints_v1'
+};
+
+const activeStorageKey = (prodKey: string): string =>
+  isDemoModeActive() ? (DEMO_KEY_MAP[prodKey] || `spectra_demo_${prodKey}`) : prodKey;
+
 const SPECTRA_DELETED_TOMBSTONES_KEY = 'spectra_deleted_tx_ids';
+const SPECTRA_RESET_EPOCH_KEY = 'spectra_reset_epoch_v1';
+const SPECTRA_LAST_LOCAL_WRITE_AT_KEY = 'spectra_last_local_write_at_v1';
+
+function markLocalDataWrite() {
+  if (typeof window === 'undefined' || isDemoModeActive()) return;
+  try {
+    localStorage.setItem(SPECTRA_LAST_LOCAL_WRITE_AT_KEY, String(Date.now()));
+  } catch {}
+}
+
+function markLocalResetEpoch(epochMs = Date.now()) {
+  if (typeof window === 'undefined' || isDemoModeActive()) return;
+  try {
+    localStorage.setItem(SPECTRA_RESET_EPOCH_KEY, String(epochMs));
+    localStorage.setItem(SPECTRA_LAST_LOCAL_WRITE_AT_KEY, String(epochMs));
+  } catch {}
+}
 
 function getDeletedTxTombstones(): Set<string> {
   if (typeof window === 'undefined') return new Set();
@@ -300,9 +350,21 @@ function normalizeTransaction(raw: any, index: number): Transaction {
 }
 
 export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => isDemoModeActive());
+
   // 1. Initialize State with safe fallbacks and normalization
   const [accounts, setAccounts] = useState<Account[]>(() => {
     try {
+      if (isDemoModeActive()) {
+        const savedDemo = localStorage.getItem(DEMO_STORAGE_KEYS.ACCOUNTS);
+        if (savedDemo) {
+          const parsedDemo = JSON.parse(savedDemo);
+          if (Array.isArray(parsedDemo) && parsedDemo.length > 0) {
+            return parsedDemo.map((acc, idx) => normalizeAccount(acc, idx)).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+          }
+        }
+        return createDemoAccounts();
+      }
       const dummyCleared = localStorage.getItem('sikeu_mock_cleared_v1');
       const saved = localStorage.getItem(STORAGE_KEYS.ACCOUNTS) || localStorage.getItem('sikeu_coa_v3');
       if (saved && saved !== 'null' && saved !== 'undefined') {
@@ -335,6 +397,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
     try {
+      if (isDemoModeActive()) {
+        const savedDemo = localStorage.getItem(DEMO_STORAGE_KEYS.TRANSACTIONS);
+        if (savedDemo) {
+          const parsedDemo = JSON.parse(savedDemo);
+          if (Array.isArray(parsedDemo)) return parsedDemo;
+        }
+        return createDemoTransactions();
+      }
       const dummyCleared = localStorage.getItem('sikeu_mock_cleared_v1');
       const saved = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS) || localStorage.getItem('sikeu_transactions_v3');
       if (saved && saved !== 'null' && saved !== 'undefined') {
@@ -373,6 +443,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [settings, setSettings] = useState<CompanySettings>(() => {
     try {
+      if (isDemoModeActive()) {
+        const savedDemo = localStorage.getItem(DEMO_STORAGE_KEYS.SETTINGS);
+        if (savedDemo) {
+          const parsedDemo = JSON.parse(savedDemo);
+          if (parsedDemo && typeof parsedDemo === 'object') return { ...DEMO_COMPANY_SETTINGS, ...parsedDemo };
+        }
+        return DEMO_COMPANY_SETTINGS;
+      }
       const saved = localStorage.getItem(STORAGE_KEYS.SETTINGS) || localStorage.getItem('sikeu_company_v3');
       if (saved && saved !== 'null' && saved !== 'undefined') {
         const parsed = JSON.parse(saved);
@@ -397,6 +475,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [contacts, setContacts] = useState<Contact[]>(() => {
     try {
+      if (isDemoModeActive()) {
+        const savedDemo = localStorage.getItem(DEMO_STORAGE_KEYS.CONTACTS);
+        if (savedDemo) {
+          const parsedDemo = JSON.parse(savedDemo);
+          if (Array.isArray(parsedDemo)) return parsedDemo;
+        }
+        return createDemoContacts();
+      }
       const saved = localStorage.getItem(STORAGE_KEYS.CONTACTS) || localStorage.getItem('sikeu_contacts_v3');
       if (saved && saved !== 'null' && saved !== 'undefined') {
         const parsed = JSON.parse(saved);
@@ -428,6 +514,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
+      if (isDemoModeActive()) {
+        return DEMO_USER;
+      }
       const saved = sessionStorage.getItem(STORAGE_KEYS.SESSION) || localStorage.getItem(STORAGE_KEYS.SESSION);
       if (saved && saved !== 'null' && saved !== 'undefined') {
         const parsed = JSON.parse(saved);
@@ -438,10 +527,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     } catch (e) {
       console.error('Failed to load current session:', e);
     }
-    // Hanya gunakan fallback dev superadmin jika berjalan di localhost murni
-    const isLocal = typeof window !== 'undefined' && 
-      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-    return isLocal ? DEFAULT_SUPERADMIN : null;
+    return null;
   });
 
   const [securityPin, setSecurityPin] = useState<string>(() => {
@@ -450,6 +536,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => {
     try {
+      if (isDemoModeActive()) {
+        const savedDemo = localStorage.getItem(DEMO_STORAGE_KEYS.LOGS);
+        if (savedDemo) return JSON.parse(savedDemo);
+        return createDemoInitialLogs();
+      }
       const saved = localStorage.getItem(STORAGE_KEYS.LOGS) || localStorage.getItem('sikeu_activity_logs_v3');
       if (saved) return JSON.parse(saved);
     } catch (e) {
@@ -480,7 +571,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [fiscalState, setFiscalState] = useState<FiscalState>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEYS.FISCAL);
+      const saved = localStorage.getItem(activeStorageKey(STORAGE_KEYS.FISCAL));
       if (saved && saved !== 'null' && saved !== 'undefined') {
         const parsed = JSON.parse(saved);
         return {
@@ -498,6 +589,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   });
 
   const [supabaseConfig, setSupabaseConfigState] = useState<SupabaseConfig>(() => getSupabaseConfig());
+  const resetGenerationRef = useRef<number>(0);
 
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => {
     const sbConfig = getSupabaseConfig();
@@ -525,6 +617,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, []);
 
   const broadcastChange = useCallback((type: string, payload: any) => {
+    if (isDemoModeActive()) {
+      setSyncStatus(prev => ({
+        ...prev,
+        lastSyncedAt: new Date(),
+        statusText: 'Simulasi Demo Terisolasi'
+      }));
+      return;
+    }
     if (broadcastChannel) {
       try {
         broadcastChannel.postMessage({ type, payload, timestamp: Date.now() });
@@ -544,6 +644,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (!broadcastChannel) return;
 
     const handleMessage = (event: MessageEvent) => {
+      if (isDemoModeActive()) return;
       const { type, payload } = event.data || {};
       if (type === 'ACCOUNTS' && Array.isArray(payload)) {
         setAccounts(payload);
@@ -570,6 +671,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setFiscalState(payload);
         localStorage.setItem(STORAGE_KEYS.FISCAL, JSON.stringify(payload));
       } else if (type === 'RESET_FULL') {
+        resetGenerationRef.current += 1;
+        markLocalResetEpoch(Date.now());
         setTransactions([]);
         localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
         localStorage.setItem('sikeu_transactions_v3', JSON.stringify([]));
@@ -621,22 +724,58 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const isOutOfOrder = prev.some((acc, idx) => idx > 0 && acc.code.localeCompare(prev[idx - 1].code, undefined, { numeric: true }) < 0);
       if (isOutOfOrder) {
         const sorted = [...prev].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-        localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(sorted));
+        localStorage.setItem(activeStorageKey(STORAGE_KEYS.ACCOUNTS), JSON.stringify(sorted));
         return sorted;
       }
       return prev;
     });
   }, []);
 
-  // 3. Automatic Initial Sync from Supabase Cloud on mount (With Non-Destructive Auto-Preservation)
+  // 3. Automatic Initial Sync from Supabase Cloud after authentication (With Non-Destructive Auto-Preservation)
   useEffect(() => {
+    if (isDemoModeActive() || isDemoMode || !currentUser) return;
     let isCancelled = false;
     const fetchCloudData = async () => {
+      if (isDemoModeActive() || !currentUser) return;
       const cfg = getSupabaseConfig();
       if (!cfg.isConfigured) return;
+      const startResetGen = resetGenerationRef.current;
       try {
         const res = await syncPullAllFromSupabase();
-        if (!isCancelled && res.success && res.data) {
+        if (isCancelled || resetGenerationRef.current !== startResetGen) return;
+        if (res.success && res.data) {
+          const cloudLastResetAt = Number(res.data.lastResetAt) || 0;
+          const localResetEpoch = Number(localStorage.getItem(SPECTRA_RESET_EPOCH_KEY) || '0') || 0;
+          const localLastWriteAt = Number(localStorage.getItem(SPECTRA_LAST_LOCAL_WRITE_AT_KEY) || '0') || 0;
+          const cloudAccountsRaw = Array.isArray(res.data.accounts) ? res.data.accounts : [];
+          const cloudTxRaw = Array.isArray(res.data.transactions) ? res.data.transactions : [];
+          const cloudHasAnyBalances = cloudAccountsRaw.some(a => (Number(a.debetAwal) || 0) > 0 || (Number(a.kreditAwal) || 0) > 0);
+
+          // ANTI-RESURRECTION GUARD: Jika Cloud memiliki epoch Reset atomik lebih baru daripada cache perangkat ini
+          if (cloudLastResetAt > localResetEpoch && cloudTxRaw.length === 0 && !cloudHasAnyBalances) {
+            const zeroedLocalAccounts = (cloudAccountsRaw.length > 0 ? cloudAccountsRaw : defaultAccounts)
+              .map(a => ({ ...a, debetAwal: 0, kreditAwal: 0 }))
+              .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+            const zeroedLocalContacts = (Array.isArray(res.data.contacts) ? res.data.contacts : DEFAULT_CONTACTS)
+              .map(c => ({ ...c, balance: 0 }));
+
+            setTransactions([]);
+            setAccounts(zeroedLocalAccounts);
+            setContacts(zeroedLocalContacts);
+            localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
+            localStorage.setItem('sikeu_transactions_v3', JSON.stringify([]));
+            localStorage.setItem('sikeu_transactions', JSON.stringify([]));
+            localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(zeroedLocalAccounts));
+            localStorage.setItem('sikeu_coa_v3', JSON.stringify(zeroedLocalAccounts));
+            localStorage.setItem('sikeu_accounts_v3', JSON.stringify(zeroedLocalAccounts));
+            localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(zeroedLocalContacts));
+            localStorage.setItem('sikeu_contacts_v3', JSON.stringify(zeroedLocalContacts));
+            localStorage.removeItem(SPECTRA_DELETED_TOMBSTONES_KEY);
+            markLocalResetEpoch(cloudLastResetAt);
+            await resetAutoRecordState();
+            return;
+          }
+
           // A. Accounts Smart Sync (Protects User's Entered Initial Balances)
           if (res.data.accounts && res.data.accounts.length > 0) {
             const cloudAccounts = res.data.accounts.slice().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
@@ -645,8 +784,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
               const cloudHasBalances = cloudAccounts.some(a => (Number(a.debetAwal) || 0) > 0 || (Number(a.kreditAwal) || 0) > 0);
 
               // CASE 1: Local user has entered initial balances, but cloud has 0 balances!
-              // NEVER destroy user's work! Instead, push local up to cloud!
-              if (localHasBalances && !cloudHasBalances) {
+              // Hanya unggah jika TIDAK ada reset Cloud lebih baru yang membatalkan saldo lokal
+              if (localHasBalances && !cloudHasBalances && cloudLastResetAt <= localLastWriteAt) {
                 console.log('[Auto-Sync] Mempertahankan saldo akun lokal pengguna dan mengunggah otomatis ke Cloud...');
                 pushMultipleAccountsToSupabase(prevLocal);
                 return prevLocal;
@@ -775,7 +914,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
     fetchCloudData();
     return () => { isCancelled = true; };
-  }, []);
+  }, [currentUser?.username, isDemoMode]);
 
   // Helper to log activities
   const logActivity = useCallback((action: string, detail: string) => {
@@ -790,7 +929,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
     setActivityLogs(prev => {
       const updated = [newLog, ...prev.slice(0, 499)];
-      localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(updated));
+      localStorage.setItem(activeStorageKey(STORAGE_KEYS.LOGS), JSON.stringify(updated));
       broadcastChange('LOGS', updated);
       return updated;
     });
@@ -864,21 +1003,25 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     try {
-      // 3. Simpan jurnal melalui operasi asynchronous yang menunggu konfirmasi commit backend
-      await pushTransactionToSupabase(newTx, false);
+      const demoActive = isDemoModeActive();
+      // 3. Simpan jurnal melalui operasi asynchronous yang menunggu konfirmasi commit backend (dilewati pada Demo Mode)
+      if (!demoActive) {
+        await pushTransactionToSupabase(newTx, false);
+      }
 
-      // 4. Status BERHASIL hanya setelah database mengonfirmasi commit
+      // 4. Status BERHASIL hanya setelah database mengonfirmasi commit (atau Demo Sandbox lokal)
+      if (!demoActive) markLocalDataWrite();
       setTransactions(prev => {
         const exists = prev.some(t => t.id === newTx.id);
         const updated = exists ? prev.map(t => t.id === newTx.id ? newTx : t) : [...prev, newTx];
-        try { localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(updated)); } catch (e) {
+        try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.TRANSACTIONS), JSON.stringify(updated)); } catch (e) {
           console.error('[StorageError] Gagal menyimpan transaksi ke localStorage:', e);
         }
         broadcastChange('TRANSACTIONS', updated);
         return updated;
       });
 
-      logActivity('Input Jurnal', `Transaksi ${newTx.refNumber} (${newTx.type}): ${newTx.description} - Rp ${newTx.totalDebit.toLocaleString('id-ID')}`);
+      logActivity('Input Jurnal', `${demoActive ? '[DEMO] ' : ''}Transaksi ${newTx.refNumber} (${newTx.type}): ${newTx.description} - Rp ${newTx.totalDebit.toLocaleString('id-ID')}`);
       return { success: true, transaction: newTx };
     } catch (err: any) {
       console.error('[TransactionSaveError] Gagal menyimpan transaksi:', err?.message || err);
@@ -910,18 +1053,21 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     try {
-      await pushTransactionToSupabase(merged, true, existing.updatedAt);
+      const demoActive = isDemoModeActive();
+      if (!demoActive) {
+        await pushTransactionToSupabase(merged, true, existing.updatedAt);
+      }
 
       setTransactions(prev => {
         const updated = prev.map(t => t.id === id ? merged : t);
-        try { localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(updated)); } catch (e) {
+        try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.TRANSACTIONS), JSON.stringify(updated)); } catch (e) {
           console.error('[StorageError] Gagal menyimpan transaksi ke localStorage:', e);
         }
         broadcastChange('TRANSACTIONS', updated);
         return updated;
       });
 
-      logActivity('Edit Jurnal', `Memperbarui transaksi ID: ${id} (${merged.refNumber})`);
+      logActivity('Edit Jurnal', `${demoActive ? '[DEMO] ' : ''}Memperbarui transaksi ID: ${id} (${merged.refNumber})`);
       return { success: true, transaction: merged };
     } catch (err: any) {
       console.error('[TransactionUpdateError] Gagal memperbarui transaksi:', err?.message || err);
@@ -935,19 +1081,22 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const deleteTransaction = useCallback(async (id: string): Promise<{ success: boolean; error?: string }> => {
     const target = transactions.find(t => t.id === id);
     try {
-      await deleteTransactionFromSupabase(id);
-      recordDeletedTxTombstone(id);
+      const demoActive = isDemoModeActive();
+      if (!demoActive) {
+        await deleteTransactionFromSupabase(id);
+        recordDeletedTxTombstone(id);
+      }
 
       setTransactions(prev => {
         const updated = prev.filter(t => t.id !== id);
-        try { localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(updated)); } catch (e) {
+        try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.TRANSACTIONS), JSON.stringify(updated)); } catch (e) {
           console.error('[StorageError] Gagal menyimpan transaksi ke localStorage:', e);
         }
         broadcastChange('TRANSACTIONS', updated);
         return updated;
       });
 
-      logActivity('Hapus Jurnal', `Menghapus transaksi: ${target?.refNumber || id} (${target?.description || ''})`);
+      logActivity('Hapus Jurnal', `${demoActive ? '[DEMO] ' : ''}Menghapus transaksi: ${target?.refNumber || id} (${target?.description || ''})`);
       return { success: true };
     } catch (err: any) {
       console.error('[TransactionDeleteError] Gagal menghapus transaksi:', err?.message || err);
@@ -966,12 +1115,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
     setAccounts(prev => {
       const updated = [...prev, newAcc].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-      try { localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.ACCOUNTS), JSON.stringify(updated)); } catch (e) {}
       broadcastChange('ACCOUNTS', updated);
       return updated;
     });
-    // Auto-save new account to Supabase Cloud
-    pushAccountToSupabase(newAcc);
+    // Auto-save new account to Supabase Cloud (skip in Demo Mode)
+    if (!isDemoModeActive()) {
+      pushAccountToSupabase(newAcc);
+    }
     logActivity('Tambah Akun', `Menambah akun baru: ${newAcc.code} - ${newAcc.name}`);
     return newAcc;
   }, [broadcastChange, logActivity]);
@@ -988,12 +1139,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           return a;
         })
         .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-      try { localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.ACCOUNTS), JSON.stringify(updated)); } catch (e) {}
       broadcastChange('ACCOUNTS', updated);
       return updated;
     });
-    // Auto-save updated account & balances to Supabase Cloud
-    if (targetAcc) {
+    // Auto-save updated account & balances to Supabase Cloud (skip in Demo Mode)
+    if (targetAcc && !isDemoModeActive()) {
       pushAccountToSupabase(targetAcc);
     }
     logActivity('Edit Akun', `Memperbarui akun ID: ${id}`);
@@ -1013,12 +1164,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     setAccounts(prev => {
       const updated = prev.filter(a => a.id !== id);
-      try { localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(updated)); } catch (e) {}
+      try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.ACCOUNTS), JSON.stringify(updated)); } catch (e) {}
       broadcastChange('ACCOUNTS', updated);
       return updated;
     });
-    // Auto-delete from Supabase Cloud
-    deleteAccountFromSupabase(id);
+    // Auto-delete from Supabase Cloud (skip in Demo Mode)
+    if (!isDemoModeActive()) {
+      deleteAccountFromSupabase(id);
+    }
     logActivity('Hapus Akun', `Menghapus akun: ${target.code} - ${target.name}`);
     return { success: true };
   }, [accounts, transactions, broadcastChange, logActivity]);
@@ -1026,10 +1179,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const batchUpdateAccounts = useCallback(async (updatedList: Account[]): Promise<void> => {
     const sorted = [...updatedList].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
     setAccounts(sorted);
-    try { localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(sorted)); } catch (e) {}
+    try { localStorage.setItem(activeStorageKey(STORAGE_KEYS.ACCOUNTS), JSON.stringify(sorted)); } catch (e) {}
     broadcastChange('ACCOUNTS', sorted);
-    await pushMultipleAccountsToSupabase(sorted);
-    logActivity('Batch Update Akun', `Memperbarui massal ${sorted.length} akun dan saldo ke Supabase Cloud`);
+    if (!isDemoModeActive()) {
+      await pushMultipleAccountsToSupabase(sorted);
+    }
+    logActivity('Batch Update Akun', `Memperbarui massal ${sorted.length} akun dan saldo`);
   }, [broadcastChange, logActivity]);
 
   // Settings & Reset (With Safe Storage Quota Handling & Real-time Auto-Save)
@@ -1042,19 +1197,146 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         updated.fiscalYear = parseInt(yearMatch[1], 10);
       }
       try {
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(updated));
+        localStorage.setItem(activeStorageKey(STORAGE_KEYS.SETTINGS), JSON.stringify(updated));
       } catch (storageErr) {
         console.warn('LocalStorage quota warning for settings, pushing to cloud directly:', storageErr);
       }
       broadcastChange('SETTINGS', updated);
-      // Auto-sync company settings to Supabase in background
-      pushSettingsToSupabase(updated);
+      // Auto-sync company settings to Supabase in background (skip in Demo Mode)
+      if (!isDemoModeActive()) {
+        pushSettingsToSupabase(updated);
+      }
       return updated;
     });
     logActivity('Pengaturan Perusahaan', 'Memperbarui profil atau konfigurasi entitas');
   }, [broadcastChange, logActivity]);
 
+  const reloadDemoSampleData = useCallback(() => {
+    setDemoModeActive(true);
+    setIsDemoMode(true);
+    const seeded = initializeDemoStorage(true);
+    localStorage.setItem(DEMO_STORAGE_KEYS.DOC_SEQ, '0');
+    localStorage.removeItem(DEMO_STORAGE_KEYS.RECEIPTS);
+    localStorage.removeItem(DEMO_STORAGE_KEYS.PENDING_DRAFT);
+    localStorage.removeItem('spectra_demo_fiscal_v1');
+
+    setAccounts(seeded.accounts);
+    setTransactions(seeded.transactions);
+    setContacts(seeded.contacts);
+    setSettings(seeded.settings);
+    setActivityLogs(seeded.logs);
+    setFiscalState(DEFAULT_FISCAL_STATE);
+    setCurrentUser(DEMO_USER);
+    setSyncStatus({
+      isLive: true,
+      lastSyncedAt: new Date(),
+      statusText: 'Data Contoh Demo Dimuat Ulang',
+      source: 'SPECTRA Client Demo Sandbox (100% Terisolasi)',
+      convexConnected: false,
+      supabaseConnected: false
+    });
+  }, []);
+
+  const enterDemoMode = useCallback((): User => {
+    reloadDemoSampleData();
+    return DEMO_USER;
+  }, [reloadDemoSampleData]);
+
+  const resetDemoData = useCallback(async () => {
+    const prevTxCount = transactions.length;
+    const zeroedAccounts = accounts.map(a => ({
+      ...a,
+      debetAwal: 0,
+      kreditAwal: 0
+    }));
+    const zeroedContacts = contacts.map(c => ({
+      ...c,
+      balance: 0
+    }));
+
+    setTransactions([]);
+    setAccounts(zeroedAccounts);
+    setContacts(zeroedContacts);
+    setFiscalState(DEFAULT_FISCAL_STATE);
+
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
+      localStorage.setItem(DEMO_STORAGE_KEYS.ACCOUNTS, JSON.stringify(zeroedAccounts));
+      localStorage.setItem(DEMO_STORAGE_KEYS.CONTACTS, JSON.stringify(zeroedContacts));
+      localStorage.removeItem('spectra_demo_fiscal_v1');
+    } catch {}
+
+    await resetAutoRecordState();
+
+    const demoResetLog: ActivityLog = {
+      id: 'log-demo-reset-' + Date.now(),
+      timestamp: new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'medium' }),
+      username: DEMO_USER.username,
+      fullName: DEMO_USER.fullName,
+      position: DEMO_USER.position,
+      action: 'Reset Data Demo',
+      detail: `Berhasil mengosongkan ${prevTxCount} transaksi simulasi & menolkan saldo demo tanpa menyentuh Production.`
+    };
+    setActivityLogs(prev => {
+      const updated = [demoResetLog, ...prev.slice(0, 100)];
+      try { localStorage.setItem(DEMO_STORAGE_KEYS.LOGS, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+
+    return {
+      success: true,
+      status: 'SUCCESS' as const,
+      message: 'SUKSES (Mode Demo): Seluruh data simulasi dibersihkan (0 transaksi, saldo Rp 0, kode berkas BT/0001/). Data perusahaan Production tetap aman 100%.',
+      deletedTransactionsCount: prevTxCount,
+      spreadsheetReset: true
+    };
+  }, [accounts, contacts, transactions.length]);
+
+  const exitDemoMode = useCallback(async () => {
+    clearDemoWorkspaceData();
+    setDemoModeActive(false);
+    setIsDemoMode(false);
+    setCurrentUser(null);
+    sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+    localStorage.removeItem(STORAGE_KEYS.SESSION);
+
+    try {
+      const savedAcc = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
+      const parsedAcc = savedAcc ? JSON.parse(savedAcc) : defaultAccounts;
+      setAccounts(Array.isArray(parsedAcc) && parsedAcc.length > 0 ? parsedAcc : defaultAccounts);
+    } catch {
+      setAccounts(defaultAccounts);
+    }
+    try {
+      const savedTx = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+      const parsedTx = savedTx ? JSON.parse(savedTx) : [];
+      setTransactions(Array.isArray(parsedTx) ? parsedTx : []);
+    } catch {
+      setTransactions([]);
+    }
+    try {
+      const savedContacts = localStorage.getItem(STORAGE_KEYS.CONTACTS);
+      const parsedContacts = savedContacts ? JSON.parse(savedContacts) : DEFAULT_CONTACTS;
+      setContacts(Array.isArray(parsedContacts) ? parsedContacts : DEFAULT_CONTACTS);
+    } catch {
+      setContacts(DEFAULT_CONTACTS);
+    }
+    try {
+      const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      const parsedSettings = savedSettings ? JSON.parse(savedSettings) : initialCompanySettings;
+      setSettings(parsedSettings && typeof parsedSettings === 'object' ? { ...initialCompanySettings, ...parsedSettings } : initialCompanySettings);
+    } catch {
+      setSettings(initialCompanySettings);
+    }
+  }, []);
+
   const resetToDefault = useCallback(() => {
+    if (isDemoModeActive()) {
+      resetDemoData().catch(console.error);
+      return;
+    }
+    resetGenerationRef.current += 1;
+    markLocalResetEpoch(Date.now());
     const zeroedDefaultAccounts = defaultAccounts.map(a => ({
       ...a,
       debetAwal: 0,
@@ -1124,6 +1406,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     spreadsheetReset?: boolean;
     recoveryProcedure?: string;
   }> => {
+    if (isDemoModeActive()) {
+      return resetDemoData();
+    }
     if (pin.trim() !== securityPin.trim()) {
       return { success: false, status: 'FAILED', message: 'PIN Otorisasi salah! Akses RESET ditolak.' };
     }
@@ -1190,6 +1475,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     // 3. Database Cloud SUKSES dikosongkan.
+    // Naikkan generasi reset agar sinkronisasi lama tidak menulis ulang data lama
+    resetGenerationRef.current += 1;
+    markLocalResetEpoch(Date.now());
     // Bersihkan state transaksi lokal agar konsisten dengan cloud (mencegah data lama tersinkron ulang ke database)
     setTransactions([]);
     localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
@@ -1302,8 +1590,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Server Session Check on Mount
   useEffect(() => {
+    if (isDemoModeActive()) return;
     let isMounted = true;
     const verifyServerSession = async () => {
+      if (isDemoModeActive()) return;
       try {
         const res = await fetch('/api/auth/me', {
           credentials: 'include'
@@ -1489,6 +1779,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [users, broadcastChange, logActivity]);
 
   const logout = useCallback(async () => {
+    if (isDemoModeActive()) {
+      await exitDemoMode();
+      return;
+    }
     try {
       await fetch('/api/auth/logout', {
         method: 'POST',
@@ -1504,7 +1798,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setCurrentUser(null);
     sessionStorage.removeItem(STORAGE_KEYS.SESSION);
     localStorage.removeItem(STORAGE_KEYS.SESSION);
-  }, [currentUser, logActivity]);
+  }, [currentUser, logActivity, exitDemoMode]);
 
   const approveUser = useCallback((userId: string) => {
     setUsers(prev => {
@@ -1588,7 +1882,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setFiscalState(prev => {
         const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
         try {
-          localStorage.setItem(STORAGE_KEYS.FISCAL, JSON.stringify(next));
+          localStorage.setItem(activeStorageKey(STORAGE_KEYS.FISCAL), JSON.stringify(next));
         } catch (e) {
           console.warn('Failed to persist fiscal reconciliation state:', e);
         }
@@ -1607,7 +1901,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
     setFiscalState(next);
     try {
-      localStorage.setItem(STORAGE_KEYS.FISCAL, JSON.stringify(next));
+      localStorage.setItem(activeStorageKey(STORAGE_KEYS.FISCAL), JSON.stringify(next));
     } catch (e) {
       console.warn('Failed to reset fiscal overrides:', e);
     }
@@ -1663,9 +1957,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const importDatabaseJson = useCallback((jsonStr: string): { success: boolean; message: string } => {
     try {
+      if (!jsonStr || typeof jsonStr !== 'string' || !jsonStr.trim()) {
+        return { success: false, message: 'Berkas JSON kosong atau tidak dapat dibaca.' };
+      }
       const data = JSON.parse(jsonStr);
-      if (!data.accounts || !data.transactions) {
-        return { success: false, message: 'Format file JSON tidak valid. Memerlukan properti accounts dan transactions.' };
+      if (!data || !Array.isArray(data.accounts) || !Array.isArray(data.transactions)) {
+        return { success: false, message: 'Format file JSON tidak valid. Memerlukan array accounts dan transactions.' };
       }
 
       // Helper map category
@@ -1734,6 +2031,27 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         };
       });
 
+      // Validasi integritas transaksi JSON sebelum menimpa state
+      const seenIds = new Set<string>();
+      const seenRefs = new Set<string>();
+      const dedupedTransactions: Transaction[] = [];
+      for (const tx of normalizedTransactions) {
+        if (Math.abs((Number(tx.totalDebit) || 0) - (Number(tx.totalCredit) || 0)) > 0.01) {
+          return {
+            success: false,
+            message: `Import JSON ditolak: Transaksi ${tx.refNumber || tx.id} tidak seimbang (Debit ${tx.totalDebit} != Kredit ${tx.totalCredit}).`
+          };
+        }
+        const idKey = String(tx.id).trim();
+        const refKey = String(tx.refNumber || '').trim().toUpperCase();
+        if (seenIds.has(idKey) || (refKey && seenRefs.has(refKey))) continue;
+        seenIds.add(idKey);
+        if (refKey) seenRefs.add(refKey);
+        dedupedTransactions.push(tx);
+      }
+      normalizedTransactions.length = 0;
+      normalizedTransactions.push(...dedupedTransactions);
+
       // 3. Normalisasi Pengaturan Perusahaan
       let normalizedCompany: CompanySettings | undefined;
       if (data.company) {
@@ -1764,14 +2082,16 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (normalizedCompany) setSettings(normalizedCompany);
       if (data.contacts && Array.isArray(data.contacts)) setContacts(data.contacts);
 
-      localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(normalizedAccounts));
-      localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(normalizedTransactions));
-      if (normalizedCompany) localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(normalizedCompany));
-      if (data.contacts) localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(data.contacts));
+      localStorage.setItem(activeStorageKey(STORAGE_KEYS.ACCOUNTS), JSON.stringify(normalizedAccounts));
+      localStorage.setItem(activeStorageKey(STORAGE_KEYS.TRANSACTIONS), JSON.stringify(normalizedTransactions));
+      if (normalizedCompany) localStorage.setItem(activeStorageKey(STORAGE_KEYS.SETTINGS), JSON.stringify(normalizedCompany));
+      if (data.contacts) localStorage.setItem(activeStorageKey(STORAGE_KEYS.CONTACTS), JSON.stringify(data.contacts));
 
-      // Asynchronous background sync to Supabase if connected
-      pushMultipleAccountsToSupabase(normalizedAccounts).catch(() => {});
-      if (normalizedCompany) pushSettingsToSupabase(normalizedCompany).catch(() => {});
+      // Asynchronous background sync to Supabase if connected (skip in Demo Mode)
+      if (!isDemoModeActive()) {
+        pushMultipleAccountsToSupabase(normalizedAccounts).catch(() => {});
+        if (normalizedCompany) pushSettingsToSupabase(normalizedCompany).catch(() => {});
+      }
 
       broadcastChange('ALL', {
         accounts: normalizedAccounts,
@@ -1811,6 +2131,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [logActivity]);
 
   const testSupabase = useCallback(async () => {
+    if (isDemoModeActive()) {
+      return { success: true, message: 'Mode Demo Terisolasi: Koneksi cloud dinonaktifkan untuk melindungi data Production.' };
+    }
     const res = await testSupabaseConnection();
     if (res.success) {
       setSyncStatus(prev => ({
@@ -1824,6 +2147,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, []);
 
   const syncToSupabase = useCallback(async () => {
+    if (isDemoModeActive()) {
+      return { success: false, message: 'Sinkronisasi ke Supabase Cloud diblokir saat Mode Demo aktif.' };
+    }
     const res = await syncPushAllToSupabase({ accounts, transactions, contacts, settings });
     if (res.success) {
       setSyncStatus(prev => ({
@@ -1837,6 +2163,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [accounts, transactions, contacts, settings, logActivity]);
 
   const syncFromSupabase = useCallback(async () => {
+    if (isDemoModeActive()) {
+      return { success: false, message: 'Tarik data Production diblokir saat Mode Demo aktif.' };
+    }
     const res = await syncPullAllFromSupabase();
     if (res.success && res.data) {
       if (res.data.accounts && res.data.accounts.length > 0) {
@@ -1910,7 +2239,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         fiscalSummary,
         fiscalTaxCalc,
         updateFiscalState,
-        resetFiscalState
+        resetFiscalState,
+        isDemoMode,
+        enterDemoMode,
+        exitDemoMode,
+        resetDemoData,
+        reloadDemoSampleData
       }}
     >
       {children}

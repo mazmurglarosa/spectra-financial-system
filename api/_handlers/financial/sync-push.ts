@@ -7,6 +7,7 @@ import {
   computeTransactionFingerprint
 } from '../../_lib/accountingMapper.js';
 import { validateTransactionStrict } from '../../_lib/transactionValidator.js';
+import { validateWriteResetGeneration } from '../../_lib/resetGuard.js';
 
 /**
  * POST /api/financial/sync-push
@@ -230,6 +231,19 @@ export default async function handler(req: any, res: any) {
           }
         }
       }
+    }
+
+    // =========================================================================
+    // TAHAP 1.5: ANTI-RESURRECTION GUARD (TOLAK GENERASI SEBELUM RESET)
+    // =========================================================================
+    const resetGuard = await validateWriteResetGeneration(req, supabase, payload.transactions);
+    if (!resetGuard.allowed) {
+      return res.status(resetGuard.status || 409).json({
+        success: false,
+        errorCode: resetGuard.errorCode || 'STALE_RESET_GENERATION',
+        serverResetEpoch: resetGuard.serverResetEpoch,
+        error: resetGuard.error
+      });
     }
 
     // =========================================================================

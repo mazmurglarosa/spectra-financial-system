@@ -13,6 +13,7 @@
  */
 
 import { isExternalSyncDisabledOnPreview, getExternalSyncStatus } from './externalSyncGuard';
+import { isDemoModeActive } from './demoModeService';
 
 // FOLDER 1: WEB ASSETS & SYSTEM SETTINGS ONLY (data_web)
 export const SPECTRA_WEB_DRIVE_FOLDER_ID = '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn';
@@ -74,6 +75,20 @@ export async function uploadHeavyFileToDrive(
     folderId?: string;
   }
 ): Promise<DriveUploadResponse> {
+  // 0. ISOLASI MODE DEMO KLIEN
+  if (isDemoModeActive()) {
+    return {
+      success: true,
+      status: 'SIMULATED',
+      fileId: undefined,
+      directUrl: undefined,
+      viewUrl: undefined,
+      fileName: fileName,
+      message: '[Mode Demo Terisolasi] Pengunggahan berkas ke Google Drive disimulasikan secara lokal tanpa menyentuh Drive perusahaan.',
+      isMocked: true
+    };
+  }
+
   // 1. FAIL-CLOSED ENVIRONMENT GUARD
   // Pada Vercel Preview, Staging DB, atau Localhost, isolasi Google Drive perusahaan asli
   if (isExternalSyncDisabledOnPreview()) {

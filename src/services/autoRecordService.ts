@@ -17,6 +17,11 @@
 import { Account, AccountCategory, NormalBalance, ReportType, Transaction, TransactionLine, TransactionType } from '../types/accounting';
 import { uploadHeavyFileToDrive, SPECTRA_DRIVE_FOLDER_ID, SPECTRA_DRIVE_FOLDER_URL } from './googleDriveBot';
 import { isPdfDataUri, isPdfFile, convertPdfToImages, optimizeReceiptImage } from './receiptMediaService';
+import { isDemoModeActive, DEMO_STORAGE_KEYS } from './demoModeService';
+
+const activeDocSeqKey = () => (isDemoModeActive() ? DEMO_STORAGE_KEYS.DOC_SEQ : STORAGE_DOC_SEQ_KEY);
+const activeReceiptsKey = () => (isDemoModeActive() ? DEMO_STORAGE_KEYS.RECEIPTS : SPECTRA_RECORDED_RECEIPTS_KEY);
+const activePendingDraftKey = () => (isDemoModeActive() ? DEMO_STORAGE_KEYS.PENDING_DRAFT : SPECTRA_PENDING_JOURNAL_KEY);
 
 export interface PosRule {
   id: string;
@@ -281,7 +286,8 @@ export function getNextDocumentSequence(existingTransactions: Transaction[] = []
 
     // 3. Check persistent committed sequence storage
     if (typeof localStorage !== 'undefined') {
-      const storedSeq = parseInt(localStorage.getItem(STORAGE_DOC_SEQ_KEY) || '0', 10);
+      const seqKey = activeDocSeqKey();
+      const storedSeq = parseInt(localStorage.getItem(seqKey) || '0', 10);
       if (!isNaN(storedSeq) && storedSeq > maxFound) {
         maxFound = storedSeq;
       }
@@ -296,14 +302,31 @@ export function getNextDocumentSequence(existingTransactions: Transaction[] = []
 export function commitDocumentSequence(seq: number): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    const current = parseInt(localStorage.getItem(STORAGE_DOC_SEQ_KEY) || '0', 10);
+    const seqKey = activeDocSeqKey();
+    const current = parseInt(localStorage.getItem(seqKey) || '0', 10);
     const toStore = Math.max(isNaN(current) ? 0 : current, seq);
-    localStorage.setItem(STORAGE_DOC_SEQ_KEY, String(toStore));
+    localStorage.setItem(seqKey, String(toStore));
   } catch (e) {}
 }
 
 export async function resetAutoRecordState(): Promise<void> {
   try {
+    if (isDemoModeActive()) {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(DEMO_STORAGE_KEYS.DOC_SEQ);
+        localStorage.setItem(DEMO_STORAGE_KEYS.DOC_SEQ, '0');
+        localStorage.removeItem(DEMO_STORAGE_KEYS.RECEIPTS);
+        localStorage.removeItem(DEMO_STORAGE_KEYS.PENDING_DRAFT);
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem(DEMO_STORAGE_KEYS.PENDING_DRAFT);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('spectra:reset-auto-record'));
+        window.dispatchEvent(new CustomEvent('spectra:recorded-receipt-updated', { detail: { receipts: [] } }));
+      }
+      return;
+    }
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STORAGE_DOC_SEQ_KEY);
       localStorage.removeItem('sikeu_auto_record_doc_seq');
@@ -1245,10 +1268,10 @@ export async function resolveReceiptImage(receipt: RecordedReceipt): Promise<str
 export function getRecordedReceipts(): RecordedReceipt[] {
   try {
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(SPECTRA_RECORDED_RECEIPTS_KEY);
+    const raw = localStorage.getItem(activeReceiptsKey());
     if (raw) return JSON.parse(raw);
   } catch (e) {
-    console.warn('[STORAGE] Gagal membaca spectra_recorded_receipts_list dari localStorage:', e);
+    console.warn('[STORAGE] Gagal membaca recorded receipts dari localStorage:', e);
   }
   return [];
 }
@@ -1261,14 +1284,17 @@ export async function saveRecordedReceipt(receipt: RecordedReceipt): Promise<{
 }> {
   try {
     const docKey = receipt.nomorBerkas || receipt.id;
+    const isDemo = isDemoModeActive();
     let idbSaved = false;
 
-    // 1. Jika terdapat gambar berkas berat, simpan ke IndexedDB dan TUNGGU hingga selesai!
-    if (receipt.receiptImage && receipt.receiptImage.startsWith('data:') && receipt.receiptImage.length > 500) {
+    // 1. Jika terdapat gambar berkas berat, simpan ke IndexedDB dan TUNGGU hingga selesai (lewati IndexedDB global saat Demo Mode)
+    if (!isDemo && receipt.receiptImage && receipt.receiptImage.startsWith('data:') && receipt.receiptImage.length > 500) {
       idbSaved = await storeReceiptImageAsync(docKey, receipt.receiptImage);
       if (idbSaved) {
         receipt.archiveStatus = receipt.archiveStatus || 'indexeddb';
       }
+    } else if (isDemo) {
+      receipt.archiveStatus = 'simulated';
     }
 
     const list = getRecordedReceipts();
@@ -1279,9 +1305,10 @@ export async function saveRecordedReceipt(receipt: RecordedReceipt): Promise<{
       list.unshift(receipt);
     }
 
+    const receiptsKey = activeReceiptsKey();
     // 2. Simpan metadata ke localStorage
     try {
-      localStorage.setItem(SPECTRA_RECORDED_RECEIPTS_KEY, JSON.stringify(list));
+      localStorage.setItem(receiptsKey, JSON.stringify(list));
       return {
         success: true,
         storageMode: idbSaved ? 'hybrid' : 'local',
@@ -1298,8 +1325,8 @@ export async function saveRecordedReceipt(receipt: RecordedReceipt): Promise<{
       });
 
       try {
-        localStorage.setItem(SPECTRA_RECORDED_RECEIPTS_KEY, JSON.stringify(lightweightList));
-        if (!idbSaved && receipt.receiptImage && receipt.receiptImage.length > 500) {
+        localStorage.setItem(receiptsKey, JSON.stringify(lightweightList));
+        if (!idbSaved && !isDemo && receipt.receiptImage && receipt.receiptImage.length > 500) {
           // IndexedDB gagal DAN localStorage kuota penuh -> jangan beri sukses palsu!
           return {
             success: false,
@@ -1308,8 +1335,8 @@ export async function saveRecordedReceipt(receipt: RecordedReceipt): Promise<{
         }
         return {
           success: true,
-          storageMode: 'hybrid',
-          archiveStatus: 'indexeddb'
+          storageMode: isDemo ? 'local' : 'hybrid',
+          archiveStatus: isDemo ? 'simulated' : 'indexeddb'
         };
       } catch (critErr: any) {
         return {
@@ -1343,7 +1370,7 @@ export function updateRecordedReceiptStatus(
       }
       return r;
     });
-    localStorage.setItem(SPECTRA_RECORDED_RECEIPTS_KEY, JSON.stringify(updated));
+    localStorage.setItem(activeReceiptsKey(), JSON.stringify(updated));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('spectra:recorded-receipt-updated', {
@@ -1359,7 +1386,7 @@ export function updateRecordedReceiptStatus(
 export function deleteRecordedReceipt(id: string): void {
   try {
     const list = getRecordedReceipts().filter(r => r.id !== id && r.nomorBerkas !== id);
-    localStorage.setItem(SPECTRA_RECORDED_RECEIPTS_KEY, JSON.stringify(list));
+    localStorage.setItem(activeReceiptsKey(), JSON.stringify(list));
   } catch (e) {
     console.warn('[STORAGE] Gagal menghapus bukti:', e);
   }
@@ -1367,12 +1394,13 @@ export function deleteRecordedReceipt(id: string): void {
 
 export function setPendingJournalDraft(draft: any): { success: boolean; error?: string } {
   try {
+    const key = activePendingDraftKey();
     if (!draft) {
-      localStorage.removeItem(SPECTRA_PENDING_JOURNAL_KEY);
+      localStorage.removeItem(key);
       return { success: true };
     }
     try {
-      localStorage.setItem(SPECTRA_PENDING_JOURNAL_KEY, JSON.stringify(draft));
+      localStorage.setItem(key, JSON.stringify(draft));
       return { success: true };
     } catch (quotaErr) {
       console.warn('[STORAGE] localStorage kuota terlampaui saat menyimpan draft jurnal. Mengoptimasi draft tanpa data base64 berat.');
@@ -1380,7 +1408,7 @@ export function setPendingJournalDraft(draft: any): { success: boolean; error?: 
       if (sanitizedDraft.receiptImage && sanitizedDraft.receiptImage.length > 5000) {
         sanitizedDraft.receiptImage = '';
       }
-      localStorage.setItem(SPECTRA_PENDING_JOURNAL_KEY, JSON.stringify(sanitizedDraft));
+      localStorage.setItem(key, JSON.stringify(sanitizedDraft));
       return { success: true };
     }
   } catch (e: any) {
@@ -1391,7 +1419,7 @@ export function setPendingJournalDraft(draft: any): { success: boolean; error?: 
 
 export function getPendingJournalDraft(): any | null {
   try {
-    const raw = localStorage.getItem(SPECTRA_PENDING_JOURNAL_KEY);
+    const raw = localStorage.getItem(activePendingDraftKey());
     if (raw) return JSON.parse(raw);
   } catch (e) {
     console.warn('[STORAGE] Gagal membaca pending journal draft:', e);
@@ -1401,7 +1429,7 @@ export function getPendingJournalDraft(): any | null {
 
 export function clearPendingJournalDraft(): void {
   try {
-    localStorage.removeItem(SPECTRA_PENDING_JOURNAL_KEY);
+    localStorage.removeItem(activePendingDraftKey());
   } catch (e) {
     console.warn('[STORAGE] Gagal membersihkan pending journal draft:', e);
   }

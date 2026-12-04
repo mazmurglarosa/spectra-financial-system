@@ -34,8 +34,17 @@ export default async function handler(req: any, res: any) {
   const rateKey = `login_${clientIp}_${username}`;
   const rateCheck = await checkRateLimitCentralized(rateKey, 5, 5 * 60 * 1000, supabase);
   if (!rateCheck.allowed) {
+    if (rateCheck.isRpcFailure) {
+      res.setHeader('Retry-After', '10');
+      return res.status(503).json({
+        success: false,
+        errorCode: 'DATABASE_UNAVAILABLE',
+        error: 'Layanan autentikasi dan basis data sementara tidak dapat dijangkau (kemungkinan database sedang tidak aktif/pemeliharaan). Silakan coba beberapa saat lagi.'
+      });
+    }
     return res.status(429).json({
       success: false,
+      errorCode: 'RATE_LIMITED',
       error: 'Terlalu banyak percobaan login gagal. Demi keamanan, silakan coba lagi dalam beberapa menit.'
     });
   }

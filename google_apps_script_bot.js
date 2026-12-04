@@ -66,6 +66,20 @@ function doGet(e) {
     var lastRow = sheet.getLastRow();
     var dataCount = Math.max(0, lastRow - CONFIG.START_ROW + 1);
 
+    // Pemeriksaan izin Drive non-destruktif untuk deteksi dini error OAuth DriveApp.getFolderById
+    var driveAuthorized = false;
+    var driveAuthError = null;
+    var backupFolderReady = false;
+    try {
+      var txFolderCheck = DriveApp.getFolderById(CONFIG.TRANSACTIONS_FOLDER_ID);
+      var backupCheck = txFolderCheck.getFoldersByName(CONFIG.BACKUP_FOLDER_NAME);
+      driveAuthorized = true;
+      backupFolderReady = backupCheck.hasNext();
+    } catch (driveErr) {
+      driveAuthorized = false;
+      driveAuthError = driveErr.toString();
+    }
+
     var response = {
       status: 'online',
       system: 'SPECTRA_FINANCIAL_SYSTEM',
@@ -77,8 +91,13 @@ function doGet(e) {
       currentLastRow: lastRow,
       totalDataRows: dataCount,
       transactionsFolderId: CONFIG.TRANSACTIONS_FOLDER_ID,
+      driveAuthorized: driveAuthorized,
+      backupFolderReady: backupFolderReady,
+      driveAuthError: driveAuthError,
       timestamp: new Date().toISOString(),
-      message: 'Bot Google Apps Script aktif! Siap mengisi data transaksi (A6:K) dan mengelola Google Drive Data Hasil Transaksi.'
+      message: driveAuthorized
+        ? 'Bot Google Apps Script aktif! Izin Spreadsheet & Google Drive (A6:K + Backup) terotorisasi penuh.'
+        : 'Bot Google Apps Script online, TETAPI otorisasi Google Drive belum diberikan. Jalankan fungsi menu di Sheets atau redeploy dengan scope https://www.googleapis.com/auth/drive.'
     };
 
     return ContentService.createTextOutput(JSON.stringify(response))
@@ -327,14 +346,14 @@ function doPost(e) {
     if (action === 'VERIFY_EMPTY') {
       var sheetVerify = getTargetSheet();
       var currentLastRow = sheetVerify.getLastRow();
-      var remaining = Math.max(0, currentLastRow - CONFIG.START_ROW + 1);
+      var a6kCheck = countNonEmptyRowsInA6K(sheetVerify);
       return ContentService.createTextOutput(JSON.stringify({
         status: 'success',
         action: 'VERIFY_EMPTY',
-        isEmpty: remaining === 0,
+        isEmpty: a6kCheck.nonEmptyRows === 0,
         currentLastRow: currentLastRow,
         startRow: CONFIG.START_ROW,
-        dataRowsRemaining: remaining,
+        dataRowsRemaining: a6kCheck.nonEmptyRows,
         timestamp: new Date().toISOString()
       })).setMimeType(ContentService.MimeType.JSON);
     }
@@ -534,13 +553,37 @@ function formatTableRange(sheet, startRow, numRows) {
 }
 
 /**
+ * Menghitung jumlah baris pada area A6:K yang masih berisi nilai non-kosong.
+ * Mencegah false-positive apabila ada catatan di luar kolom K atau formatting sisa.
+ */
+function countNonEmptyRowsInA6K(sheet) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < CONFIG.START_ROW) {
+    return { lastRow: lastRow, nonEmptyRows: 0 };
+  }
+  var numRows = lastRow - CONFIG.START_ROW + 1;
+  var values = sheet.getRange(CONFIG.START_ROW, CONFIG.START_COL, numRows, CONFIG.TOTAL_COLS).getValues();
+  var nonEmpty = 0;
+  for (var r = 0; r < values.length; r++) {
+    for (var c = 0; c < values[r].length; c++) {
+      var cell = values[r][c];
+      if (cell !== '' && cell !== null && cell !== undefined) {
+        nonEmpty++;
+        break;
+      }
+    }
+  }
+  return { lastRow: lastRow, nonEmptyRows: nonEmpty };
+}
+
+/**
  * FUNGSI INTI: Eksekusi Reset Total (Tabel A6:K & Folder Google Drive)
  */
 function eksekusiResetTotal(shouldClearDrive) {
   var sheet = getTargetSheet();
   var lastRow = sheet.getLastRow();
   
-  // 1. Kosongkan tabel Spreadsheet mulai dari baris A6 ke bawah
+  // 1. Kosongkan tabel Spreadsheet mulai dari baris A6 ke bawah (Kolom A s.d. K)
   var rowsCleared = 0;
   if (lastRow >= CONFIG.START_ROW) {
     rowsCleared = lastRow - CONFIG.START_ROW + 1;
@@ -552,33 +595,28 @@ function eksekusiResetTotal(shouldClearDrive) {
   // 2. Kosongkan berkas bukti transaksi di folder "Data Hasil Transaksi" HANYA jika shouldClearDrive === true
   // File cadangan snapshot (spectra-backup-*) dan folder cadangan DIKECUALIKAN & DILINDUNGI PENUH!
   if (shouldClearDrive === true) {
-    try {
-      var transFolder = DriveApp.getFolderById(CONFIG.TRANSACTIONS_FOLDER_ID);
-      var transFiles = transFolder.getFiles();
-      while (transFiles.hasNext()) {
-        var f = transFiles.next();
-        var name = f.getName();
-        // Proteksi mutlak file cadangan snapshot
-        if (name.indexOf('spectra-backup') === 0 || name.indexOf('.json') !== -1) {
-          continue;
-        }
-        f.setTrashed(true);
-        deletedFilesCount++;
+    var transFolder = DriveApp.getFolderById(CONFIG.TRANSACTIONS_FOLDER_ID);
+    var transFiles = transFolder.getFiles();
+    while (transFiles.hasNext()) {
+      var f = transFiles.next();
+      var name = f.getName();
+      // Proteksi mutlak file cadangan snapshot
+      if (name.indexOf('spectra-backup') === 0 || name.indexOf('.json') !== -1) {
+        continue;
       }
-    } catch (e1) {
-      Logger.log('Error cleaning trans folder: ' + e1);
+      f.setTrashed(true);
+      deletedFilesCount++;
     }
   }
 
-  var finalLastRow = sheet.getLastRow();
-  var dataRowsRemaining = Math.max(0, finalLastRow - CONFIG.START_ROW + 1);
+  var verifyA6K = countNonEmptyRowsInA6K(sheet);
 
   return {
     success: true,
     rowsCleared: rowsCleared,
     deletedFilesCount: deletedFilesCount,
-    dataRowsRemaining: dataRowsRemaining,
-    isCleared: dataRowsRemaining === 0
+    dataRowsRemaining: verifyA6K.nonEmptyRows,
+    isCleared: verifyA6K.nonEmptyRows === 0
   };
 }
 
@@ -597,7 +635,7 @@ function eksekusiResetTotalDenganKonfirmasi() {
   );
 
   if (confirm === ui.Button.YES) {
-    var res = eksekusiResetTotal();
+    var res = eksekusiResetTotal(true);
     ui.alert(
       'Reset Total Selesai',
       'Tabel Spreadsheet telah dikosongkan mulai dari baris A6, dan ' + res.deletedFilesCount + ' berkas transaksi di Google Drive telah dihapus bersih ke Sampah.',
@@ -701,7 +739,9 @@ function rapikanFormatTabel() {
 }
 
 /**
- * FUNGSI HELPER: Ambil atau Buat Folder Khusus Backup JSON Sistem di Google Drive
+ * FUNGSI HELPER: Ambil atau Buat Folder Khusus Backup JSON Sistem di Google Drive.
+ * FAIL-CLOSED: Tidak boleh diam-diam jatuh ke folder transaksi bila otorisasi Drive gagal,
+ * agar READ_BACKUP_JSON tetap terisolasi di SPECTRA_SYSTEM_BACKUPS.
  */
 function getOrCreateBackupFolder() {
   try {
@@ -712,8 +752,11 @@ function getOrCreateBackupFolder() {
     }
     return parentFolder.createFolder(CONFIG.BACKUP_FOLDER_NAME);
   } catch (err) {
-    Logger.log('Fallback ke folder transaksi: ' + err);
-    return DriveApp.getFolderById(CONFIG.TRANSACTIONS_FOLDER_ID);
+    throw new Error(
+      'Otorisasi Google Drive gagal pada DriveApp.getFolderById (' + CONFIG.TRANSACTIONS_FOLDER_ID + '). ' +
+      'Pastikan appsscript.json memuat scope https://www.googleapis.com/auth/drive, pemilik akun memiliki akses Edit folder, ' +
+      'lalu lakukan Deploy > Manage deployments > New version (Execute as: Me). Detail: ' + err.toString()
+    );
   }
 }
 

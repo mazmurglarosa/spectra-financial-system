@@ -8,6 +8,7 @@ import {
   FinancialRatio 
 } from '../types/accounting';
 import * as XLSX from 'xlsx';
+import { sanitizeFileName } from './fileSecurity';
 
 export function formatRupiah(amount: number | null | undefined, includeSymbol: boolean = true): string {
   if (amount === null || amount === undefined || isNaN(amount)) {
@@ -668,8 +669,10 @@ export function calculateFinancialRatios(accounts: Account[], transactions: Tran
 export function exportTableToExcel(data: any[][], fileName: string, sheetName: string = 'Laporan') {
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(data);
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, `${fileName}.xlsx`);
+  const safeSheet = sheetName.replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || 'Laporan';
+  const safeFile = sanitizeFileName(fileName, 'SPECTRA_Export');
+  XLSX.utils.book_append_sheet(wb, ws, safeSheet);
+  XLSX.writeFile(wb, `${safeFile}.xlsx`);
 }
 
 export function calculateBalanceSheet(accounts: Account[], transactions: Transaction[]) {

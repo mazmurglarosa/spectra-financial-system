@@ -55,13 +55,16 @@ const getVercelHostDisplay = () => {
 };
 
 export function useSystemHealth() {
-  const { transactions, syncToSupabase, syncFromSupabase, currentUser } = useAccounting();
+  const { transactions, syncToSupabase, syncFromSupabase, currentUser, isDemoMode } = useAccounting();
 
   const transactionsRef = useRef(transactions);
   transactionsRef.current = transactions;
 
   const currentUserRef = useRef(currentUser);
   currentUserRef.current = currentUser;
+
+  const isDemoModeRef = useRef(isDemoMode);
+  isDemoModeRef.current = isDemoMode;
 
   const [healthState, setHealthState] = useState<SystemHealthState>(() => ({
     severity: 'healthy',
@@ -88,7 +91,7 @@ export function useSystemHealth() {
         category: 'Version Control & Deploy Bot',
         status: 'healthy',
         message: 'Repository tersambung & sinkron',
-        details: 'mazmurglarosa/spectra-financial-system (branch: feature/secure-auth-groq)'
+        details: 'mazmurglarosa/spectra-financial-system (branch: main)'
       },
       internet: {
         name: 'Koneksi Jaringan & Internet',
@@ -113,7 +116,7 @@ export function useSystemHealth() {
         category: 'Heavy Data Offloader',
         status: 'healthy',
         message: 'Aktif mengalihkan file berat ke Google Drive',
-        details: 'Folder Staging Terisolasi (Database Supabase terjaga ~32 kB)'
+        details: 'Folder Produksi & Cadangan Terenkripsi (Google Drive + Supabase)'
       }
     }
   }));
@@ -168,6 +171,22 @@ export function useSystemHealth() {
           message: 'Database tidak dapat diakses (Offline)',
           details: 'Koneksi internet mati sehingga database cloud tidak dapat dihubungi.',
           solution: 'Sambungkan kembali internet Anda untuk memulihkan koneksi database cloud.'
+        };
+      } else if (isDemoModeRef.current) {
+        supabaseHealth = {
+          name: 'Supabase PostgreSQL Cloud',
+          category: 'Database & State Engine',
+          status: 'healthy',
+          message: 'Mode Demo Terisolasi (Cloud dinonaktifkan)',
+          details: 'Pembukuan demo berjalan 100% di sandbox lokal tanpa menyentuh Production.'
+        };
+      } else if (!currentUserRef.current) {
+        supabaseHealth = {
+          name: 'Supabase PostgreSQL Cloud',
+          category: 'Database & State Engine',
+          status: 'healthy',
+          message: 'Menunggu autentikasi pengguna',
+          details: 'Probe backend ditunda sampai pengguna masuk agar hemat kuota server.'
         };
       } else {
         try {
@@ -364,7 +383,7 @@ export function useSystemHealth() {
               category: 'Heavy Data Offloader',
               status: 'healthy',
               message: 'Aktif mengalihkan file berat ke Google Drive',
-              details: 'Folder Staging Terisolasi (Database Supabase terjaga ~32 kB)'
+              details: 'Folder Produksi & Cadangan Terenkripsi (Google Drive + Supabase)'
             }
           }
         });
@@ -389,7 +408,7 @@ export function useSystemHealth() {
         return;
       }
       evaluateHealth(true);
-    }, 45000); // 45 seconds interval
+    }, 180000); // 3 minutes interval to conserve Free Tier invocations
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {

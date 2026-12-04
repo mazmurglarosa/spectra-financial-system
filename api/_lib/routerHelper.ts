@@ -111,7 +111,7 @@ export function applyCorsHeaders(req: any, res: any, allowedMethods: string[] = 
   }
 
   res.setHeader('Access-Control-Allow-Methods', allowedMethods.join(', '));
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-csrf-token, Cookie');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-csrf-token, x-spectra-reset-epoch, Cookie');
 
   // Proteksi Immutability: Cegah internal handler menimpa header CORS
   lockCorsHeaders(res);

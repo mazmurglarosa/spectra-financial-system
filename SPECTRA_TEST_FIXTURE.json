@@ -1,0 +1,159 @@
+{
+  "fixture_version": "1.0",
+  "purpose": "Synthetic acceptance-test specification; not a native SPECTRA import or production backup",
+  "environment_policy": {
+    "allowed": [
+      "local-demo",
+      "isolated-staging"
+    ],
+    "production_write": false,
+    "official_google_workspace_write": false,
+    "allow_paid_services": false,
+    "currency": "IDR",
+    "timezone": "Asia/Jakarta"
+  },
+  "company": {
+    "name": "PT Contoh Demo SPECTRA",
+    "synthetic": true
+  },
+  "receipt": {
+    "fixture_id": "DEMO-001",
+    "date": "2026-12-04",
+    "merchant": "Toko Perlengkapan Demo",
+    "payment_method": "bank",
+    "items": [
+      {
+        "description": "Baut Hexagonal M12",
+        "quantity": 10,
+        "unit_price": 15000,
+        "line_total": 150000
+      },
+      {
+        "description": "Mur Hexagonal M12",
+        "quantity": 20,
+        "unit_price": 5000,
+        "line_total": 100000
+      }
+    ],
+    "subtotal": 250000,
+    "discount": 0,
+    "tax": 0,
+    "bank_fee": 2500,
+    "total_paid": 252500,
+    "image_spec": {
+      "filename": "DEMO-001.png",
+      "instruction": "Render a local synthetic receipt image with all item values, subtotal, bank fee and grand total. Mark DEMO / NOT A REAL TRANSACTION. Do not upload to official Drive."
+    }
+  },
+  "expected": {
+    "item_count": 2,
+    "item_subtotal": 250000,
+    "bank_fee": 2500,
+    "total_debit": 252500,
+    "total_credit": 252500,
+    "journal_difference": 0,
+    "journal_example": [
+      {
+        "account_role": "inventory_or_expense_as_approved",
+        "debit": 250000,
+        "credit": 0
+      },
+      {
+        "account_role": "bank_administration_expense",
+        "debit": 2500,
+        "credit": 0
+      },
+      {
+        "account_role": "bank",
+        "debit": 0,
+        "credit": 252500
+      }
+    ],
+    "note": "Resolve real chart of accounts and actual data model; user verifies classification. Never invent account codes. Spreadsheet fee row handling follows current verified schema; reconcile total without duplicating fee."
+  },
+  "cases": [
+    {
+      "id": "T01",
+      "action": "upload_valid_synthetic_image",
+      "expect": "accepted, preview, correct MIME and safe filename"
+    },
+    {
+      "id": "T02",
+      "action": "scan_image",
+      "expect": "2 items, subtotal 250000, bank fee 2500, total 252500; explicitly label mocked OCR if not live"
+    },
+    {
+      "id": "T03",
+      "action": "correct_misread_quantity_or_amount",
+      "expect": "validation blocks inconsistent totals until corrected"
+    },
+    {
+      "id": "T04",
+      "action": "save_receipt_and_sync",
+      "expect": "one logical receipt, unique document number, consistent attachment reference, no official Drive or Sheets writes"
+    },
+    {
+      "id": "T05",
+      "action": "retry_same_request_after_timeout",
+      "expect": "no duplicate receipt, spreadsheet rows or journal; reconcile uncertain response"
+    },
+    {
+      "id": "T06",
+      "action": "generate_review_and_post_journal",
+      "expect": "balanced 252500 debit and credit, fee counted once, no duplicate posting"
+    },
+    {
+      "id": "T07",
+      "action": "download_authorized_receipt_and_export_supported_formats",
+      "expect": "correct bytes/content type, totals, filename, no private links or credentials exposed"
+    },
+    {
+      "id": "T08",
+      "action": "roundtrip_native_json_export_import_if_supported",
+      "expect": "use actual schema adapter only in isolated environment; preserve references and balances; no duplicates"
+    },
+    {
+      "id": "T09",
+      "action": "upload_invalid_or_oversized_file",
+      "expect": "reject safely based on documented application and provider limits; no orphan writes"
+    },
+    {
+      "id": "T10",
+      "action": "unauthorized_upload_download_and_post",
+      "expect": "denied server-side without exposing private data"
+    },
+    {
+      "id": "T11",
+      "action": "simulate_database_or_external_service_failure",
+      "expect": "clear retryable status, no false success, no duplicate writes"
+    },
+    {
+      "id": "T12",
+      "action": "reset_isolated_demo_or_staging",
+      "expect": "zero transactions, journals, transactional balances, drafts and stale sync queues; master accounts and users preserved; verified backup before any staging reset"
+    },
+    {
+      "id": "T13",
+      "action": "refresh_relogin_multitab_and_replay_stale_sync_after_reset",
+      "expect": "data remain zero; server rejects stale generation in cloud mode"
+    },
+    {
+      "id": "T14",
+      "action": "reload_demo_sample_explicitly",
+      "expect": "data restored only on explicit user request, no production calls"
+    }
+  ],
+  "acceptance": {
+    "production_mutations": 0,
+    "paid_services_enabled": 0,
+    "critical_known_bugs": 0,
+    "report_evidence_levels": [
+      "LIVE_READ_ONLY",
+      "STAGING_VERIFIED",
+      "BROWSER_VERIFIED",
+      "LOCAL_TESTED",
+      "MOCK_TESTED",
+      "NOT_VERIFIED"
+    ]
+  }
+}

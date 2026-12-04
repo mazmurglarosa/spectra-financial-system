@@ -77,9 +77,10 @@ export default async function handler(req: any, res: any) {
     return res.status(400).json({ success: false, error: 'Parameter fileName wajib berupa string valid.' });
   }
 
-  const cleanFileName = fileName.replace(/[/\\?%*:|"<>]/g, '_').trim().slice(0, 255);
+  const cleanFileName = fileName.replace(/[/\\?%*:|"<>]/g, '_').replace(/^\.+/, '_').trim().slice(0, 255);
+  const normalizedMime = typeof mimeType === 'string' ? mimeType.toLowerCase().trim() : '';
 
-  if (!mimeType || typeof mimeType !== 'string' || !ALLOWED_MIME_TYPES.has(mimeType.toLowerCase())) {
+  if (!normalizedMime || !ALLOWED_MIME_TYPES.has(normalizedMime)) {
     return res.status(400).json({
       success: false,
       error: `Tipe berkas ${mimeType} tidak didukung. SPECTRA hanya mendukung JPG, PNG, WebP, dan PDF.`
@@ -91,12 +92,32 @@ export default async function handler(req: any, res: any) {
   }
 
   const cleanBase64 = base64.includes(',') ? base64.split(',')[1].trim() : base64.trim();
-  
+  if (!cleanBase64 || cleanBase64.length === 0) {
+    return res.status(400).json({ success: false, error: 'Berkas kosong (0 byte).' });
+  }
+
   // Batas ukuran: ~15MB base64 string length (~20_000_000 karakter)
   if (cleanBase64.length > 20_000_000) {
     return res.status(413).json({
       success: false,
       error: 'Ukuran berkas melebihi batas maksimum 15 MB.'
+    });
+  }
+
+  // Validasi Magic Bytes berkas (mencegah upload HTML/script/corrupt berkedok mime aman)
+  const headBuf = Buffer.from(cleanBase64.slice(0, 32), 'base64');
+  const isJpeg = headBuf.length >= 3 && headBuf[0] === 0xff && headBuf[1] === 0xd8 && headBuf[2] === 0xff;
+  const isPng = headBuf.length >= 4 && headBuf[0] === 0x89 && headBuf[1] === 0x50 && headBuf[2] === 0x4e && headBuf[3] === 0x47;
+  const isWebp =
+    headBuf.length >= 12 &&
+    headBuf[0] === 0x52 && headBuf[1] === 0x49 && headBuf[2] === 0x46 && headBuf[3] === 0x46 &&
+    headBuf[8] === 0x57 && headBuf[9] === 0x45 && headBuf[10] === 0x42 && headBuf[11] === 0x50;
+  const isPdf = headBuf.length >= 4 && headBuf[0] === 0x25 && headBuf[1] === 0x50 && headBuf[2] === 0x44 && headBuf[3] === 0x46;
+
+  if (!headBuf.length || (!isJpeg && !isPng && !isWebp && !isPdf)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Signature biner berkas tidak valid atau berkas rusak. Hanya JPG, PNG, WebP, dan PDF yang diizinkan.'
     });
   }
 

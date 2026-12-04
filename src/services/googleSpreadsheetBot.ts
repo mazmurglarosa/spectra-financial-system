@@ -8,6 +8,7 @@
 
 import { SpreadsheetRowData } from './autoRecordService.js';
 import { isExternalSyncDisabledOnPreview, getExternalSyncStatus } from './externalSyncGuard.js';
+import { isDemoModeActive } from './demoModeService.js';
 
 export const SPREADSHEET_WEBHOOK_STORAGE_KEY = 'spectra_spreadsheet_webhook_url';
 export const SPREADSHEET_SECRET_STORAGE_KEY = 'spectra_spreadsheet_bot_secret';
@@ -685,6 +686,16 @@ export async function syncRowsToGoogleSpreadsheet(
   rows: SpreadsheetRowData[],
   webhookUrl?: string
 ): Promise<{ success: boolean; message: string; insertedCount?: number; skippedCount?: number; data?: any }> {
+  if (isDemoModeActive()) {
+    return {
+      success: true,
+      insertedCount: rows.length,
+      skippedCount: 0,
+      message: `[Mode Demo Terisolasi] Simulasi sinkronisasi ${rows.length} baris ke Spreadsheet demo A6:K berhasil tanpa menyentuh Sheet resmi.`,
+      data: { isMocked: true, isDemo: true, rowsCount: rows.length }
+    };
+  }
+
   // 1. FAIL-CLOSED ENVIRONMENT GUARD
   if (isExternalSyncDisabledOnPreview()) {
     const status = getExternalSyncStatus();
@@ -762,6 +773,15 @@ export async function resetExternalSpreadsheetAndDrive(
   options?: { clearDrive?: boolean; webhookUrl?: string } | string
 ): Promise<{ success: boolean; message: string; deletedFilesCount?: number; isMockMode?: boolean; clearedRows?: number }> {
   try {
+    if (isDemoModeActive()) {
+      return {
+        success: true,
+        isMockMode: true,
+        message: '[Mode Demo Terisolasi] Spreadsheet demo A6:K disimulasikan kosong (Sheet Production tidak disentuh).',
+        deletedFilesCount: 0,
+        clearedRows: 0
+      };
+    }
     const isPreviewDisabled = isExternalSyncDisabledOnPreview();
     if (isPreviewDisabled) {
       return {

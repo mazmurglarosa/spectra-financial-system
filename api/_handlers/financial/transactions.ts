@@ -1,6 +1,7 @@
 import { authenticateFinancialRequest } from '../../_lib/financialAuth.js';
 import { mapDbTransactionToTransaction, mapTransactionToDb, computeTransactionFingerprint } from '../../_lib/accountingMapper.js';
 import { validateTransactionStrict } from '../../_lib/transactionValidator.js';
+import { validateWriteResetGeneration } from '../../_lib/resetGuard.js';
 
 /**
  * /api/financial/transactions
@@ -69,6 +70,16 @@ export default async function handler(req: any, res: any) {
     const sanitizedTx = validation.sanitizedTransaction;
 
     try {
+      const resetGuard = await validateWriteResetGeneration(req, supabase, [sanitizedTx]);
+      if (!resetGuard.allowed) {
+        return res.status(resetGuard.status || 409).json({
+          success: false,
+          errorCode: resetGuard.errorCode || 'STALE_RESET_GENERATION',
+          serverResetEpoch: resetGuard.serverResetEpoch,
+          error: resetGuard.error
+        });
+      }
+
       const dbRow = mapTransactionToDb(sanitizedTx);
 
       // Verifikasi Idempotency & Mencegah Overwrite Siluman dengan Canonical Fingerprint

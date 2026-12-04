@@ -3,6 +3,7 @@ import { Search, Plus, Edit2, Trash2, Filter, Download, Upload, CheckCircle } fr
 import { useAccounting } from '../context/AccountingContext';
 import { Account, AccountCategory } from '../types/accounting';
 import { formatRupiah, calculateAccountBalance, exportTableToExcel } from '../utils/accountingCalculations';
+import { validateUploadFile } from '../utils/fileSecurity';
 import { AccountModal } from '../components/modals/AccountModal';
 import * as XLSX from 'xlsx';
 
@@ -84,6 +85,24 @@ export const AccountsView: React.FC = () => {
   const handleImportExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const check = validateUploadFile(file, {
+      allowedExtensions: ['.xlsx', '.xls', '.csv'],
+      allowedMimes: [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+        'text/csv',
+        'application/csv',
+        'text/plain'
+      ],
+      maxBytes: 10 * 1024 * 1024,
+      label: 'Berkas Excel/CSV COA'
+    });
+    if (!check.valid) {
+      alert(check.error || 'Berkas Excel/CSV tidak valid.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
 
     try {
       setIsUploading(true);

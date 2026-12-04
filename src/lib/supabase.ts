@@ -138,6 +138,12 @@ async function callFinancialGateway(endpoint: string, options: RequestInit = {})
   if (csrf && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
     headers['x-csrf-token'] = csrf;
   }
+  try {
+    const resetEpoch = localStorage.getItem('spectra_reset_epoch_v1');
+    if (resetEpoch && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+      headers['x-spectra-reset-epoch'] = resetEpoch;
+    }
+  } catch {}
 
   const res = await fetch(endpoint, {
     ...options,
@@ -487,6 +493,7 @@ export async function syncPullAllFromSupabase(): Promise<{
     transactions?: Transaction[];
     contacts?: Contact[];
     settings?: CompanySettings;
+    lastResetAt?: number;
   };
 }> {
   // 1. Prioritas Utama: Tarik melalui Backend API Gateway (/api/financial/sync-pull)

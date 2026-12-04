@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Activity, Search, Download, ShieldCheck } from 'lucide-react';
 import { useAccounting } from '../context/AccountingContext';
+import { triggerSafeBlobDownload } from '../utils/fileSecurity';
 
 export const ActivityLogsView: React.FC = () => {
   const { activityLogs } = useAccounting();
@@ -35,14 +36,13 @@ export const ActivityLogsView: React.FC = () => {
       `"${l.detail.replace(/"/g, '""')}"`
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `SPECTRA_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const csvBody = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    triggerSafeBlobDownload(
+      csvBody,
+      'text/csv;charset=utf-8;',
+      `SPECTRA_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`,
+      true
+    );
   };
 
   return (

@@ -7,6 +7,7 @@ import {
   Gauge, 
   Settings, 
   ShieldAlert, 
+  ShieldCheck,
   AlertTriangle, 
   AlertCircle, 
   Activity, 
@@ -67,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen = false,
   onCloseMobile
 }) => {
-  const { currentUser, logout } = useAccounting();
+  const { currentUser, logout, isDemoMode } = useAccounting();
   const { healthState, recheckHealth, autoRepair } = useSystemHealth();
   const [isDiagnosticsModalOpen, setIsDiagnosticsModalOpen] = useState(false);
 
@@ -116,24 +117,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Kembali ke Dashboard"
             >
               <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center p-1 shrink-0">
-                <img 
-                  src="./assets/NBE.png" 
-                  alt="NBE" 
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = './NBE.png';
-                  }}
-                />
+                {isDemoMode ? (
+                  <ShieldCheck className="w-5 h-5 text-amber-600" />
+                ) : (
+                  <img 
+                    src="./assets/NBE.png" 
+                    alt="NBE" 
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = './NBE.png';
+                    }}
+                  />
+                )}
               </div>
               <div>
                 <div className="text-[11px] font-black tracking-tight text-slate-900 uppercase leading-none">
-                  PT NIRWANA BHUMI
+                  {isDemoMode ? 'PT NUSANTARA SOLUSI' : 'PT NIRWANA BHUMI'}
                 </div>
                 <div className="text-[11px] font-black tracking-tight text-slate-900 uppercase leading-none mt-0.5">
-                  ENERGI
+                  {isDemoMode ? 'DIGITAL (DEMO)' : 'ENERGI'}
                 </div>
-                <div className="text-[9px] font-bold text-sky-600 tracking-wider uppercase mt-1">
-                  Financial Control System
+                <div className={`text-[9px] font-bold tracking-wider uppercase mt-1 ${isDemoMode ? 'text-amber-600' : 'text-sky-600'}`}>
+                  {isDemoMode ? 'Client Demo Sandbox' : 'Financial Control System'}
                 </div>
               </div>
             </button>
@@ -310,33 +315,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {/* Akses Khusus Otoritas & Administrator */}
-          <div className="pt-2">
-            <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Akses Khusus</span>
-              <ShieldAlert className="w-3.5 h-3.5 text-sky-600" />
-            </div>
+          {!isDemoMode && (isAdmin || isAuthority) && (
+            <div className="pt-2">
+              <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Akses Khusus</span>
+                <ShieldAlert className="w-3.5 h-3.5 text-sky-600" />
+              </div>
 
-            <div 
-              onClick={() => setActiveTab('admin-panel')}
-              className={`nav-item ${activeTab === 'admin-panel' || activeTab === 'web-appearance' ? 'active' : ''}`}
-            >
-              <AlertTriangle className={`w-4 h-4 shrink-0 ${activeTab === 'admin-panel' || activeTab === 'web-appearance' ? 'text-white' : 'text-rose-500'}`} />
-              <span className="font-medium text-xs">Administrator</span>
-              <span className={`ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded ${activeTab === 'admin-panel' || activeTab === 'web-appearance' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-600 border border-rose-200'}`}>
-                SUPER
-              </span>
-              {(activeTab === 'admin-panel' || activeTab === 'web-appearance') && <ChevronRight className="w-3.5 h-3.5 ml-1 text-white/90" />}
-            </div>
+              {isAdmin && (
+                <div 
+                  onClick={() => setActiveTab('admin-panel')}
+                  className={`nav-item ${activeTab === 'admin-panel' || activeTab === 'web-appearance' ? 'active' : ''}`}
+                >
+                  <AlertTriangle className={`w-4 h-4 shrink-0 ${activeTab === 'admin-panel' || activeTab === 'web-appearance' ? 'text-white' : 'text-rose-500'}`} />
+                  <span className="font-medium text-xs">Administrator</span>
+                  <span className={`ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded ${activeTab === 'admin-panel' || activeTab === 'web-appearance' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-600 border border-rose-200'}`}>
+                    SUPER
+                  </span>
+                  {(activeTab === 'admin-panel' || activeTab === 'web-appearance') && <ChevronRight className="w-3.5 h-3.5 ml-1 text-white/90" />}
+                </div>
+              )}
 
-            <div 
-              onClick={() => setActiveTab('authority-panel')}
-              className={`nav-item ${activeTab === 'authority-panel' ? 'active' : ''}`}
-            >
-              <AlertCircle className={`w-4 h-4 shrink-0 ${activeTab === 'authority-panel' ? 'text-white' : 'text-amber-500'}`} />
-              <span className="font-medium text-xs">Otoritas</span>
-              {activeTab === 'authority-panel' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+              {isAuthority && (
+                <div 
+                  onClick={() => setActiveTab('authority-panel')}
+                  className={`nav-item ${activeTab === 'authority-panel' ? 'active' : ''}`}
+                >
+                  <AlertCircle className={`w-4 h-4 shrink-0 ${activeTab === 'authority-panel' ? 'text-white' : 'text-amber-500'}`} />
+                  <span className="font-medium text-xs">Otoritas</span>
+                  {activeTab === 'authority-panel' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+                </div>
+              )}
             </div>
-          </div>
+          )}
 
         </nav>
 

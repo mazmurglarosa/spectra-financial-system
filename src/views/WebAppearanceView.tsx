@@ -24,6 +24,7 @@ import { useAccounting } from '../context/AccountingContext';
 import { compressImage, compressPngLogo } from '../lib/imageCompressor';
 import { CompanySettings } from '../types/accounting';
 import { uploadHeavyFileToDrive, SPECTRA_DRIVE_FOLDER_URL } from '../services/googleDriveBot';
+import { validateUploadFile } from '../utils/fileSecurity';
 
 export interface ImagePreset {
   id: string;
@@ -200,11 +201,19 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
 
   // Upload handler for login background (With High-Definition Image Compression)
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Ukuran file maksimal 15MB. Silakan pilih foto lain.');
+    const check = validateUploadFile(file, {
+      allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
+      allowedMimes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+      maxBytes: 15 * 1024 * 1024,
+      label: 'Gambar background'
+    });
+    if (!check.valid) {
+      alert(check.error || 'Gambar tidak valid.');
+      inputEl.value = '';
       return;
     }
 
@@ -237,16 +246,25 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
       alert('Gagal memproses gambar: ' + (err.message || err));
     } finally {
       setIsSaving(false);
+      inputEl.value = '';
     }
   };
 
   // Upload handler for booting background
   const handleBootingFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Ukuran file maksimal 15MB. Silakan pilih gambar lain.');
+    const check = validateUploadFile(file, {
+      allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
+      allowedMimes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+      maxBytes: 15 * 1024 * 1024,
+      label: 'Gambar booting'
+    });
+    if (!check.valid) {
+      alert(check.error || 'Gambar tidak valid.');
+      inputEl.value = '';
       return;
     }
 
@@ -279,16 +297,25 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
       alert('Gagal memproses gambar booting: ' + (err.message || err));
     } finally {
       setIsSaving(false);
+      inputEl.value = '';
     }
   };
 
   // Upload handler for Logo (PNG with transparency)
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
-    if (file.size > 6 * 1024 * 1024) {
-      alert('Ukuran file logo maksimal 6MB.');
+    const check = validateUploadFile(file, {
+      allowedExtensions: ['.png', '.jpg', '.jpeg', '.webp'],
+      allowedMimes: ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'],
+      maxBytes: 6 * 1024 * 1024,
+      label: 'Berkas logo'
+    });
+    if (!check.valid) {
+      alert(check.error || 'Berkas logo tidak valid.');
+      inputEl.value = '';
       return;
     }
 
@@ -318,16 +345,25 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
       alert('Gagal memproses logo: ' + (err.message || err));
     } finally {
       setIsSaving(false);
+      inputEl.value = '';
     }
   };
 
   // Upload handler for Dashboard Header background
   const handleHeaderFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Ukuran file maksimal 15MB. Silakan pilih gambar lain.');
+    const check = validateUploadFile(file, {
+      allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
+      allowedMimes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+      maxBytes: 15 * 1024 * 1024,
+      label: 'Gambar header'
+    });
+    if (!check.valid) {
+      alert(check.error || 'Gambar tidak valid.');
+      inputEl.value = '';
       return;
     }
 

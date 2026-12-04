@@ -1,34 +1,35 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
 import { Sidebar, ActiveTab } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { AuthGate } from './components/layout/AuthGate';
+import { isDemoModeActive } from './services/demoModeService';
 
-// Views
+// Eager critical entry view + Modals
 import { DashboardView } from './views/DashboardView';
-import { QuickReportView } from './views/QuickReportView';
-import { AccountsView } from './views/AccountsView';
-import { GeneralJournalView } from './views/GeneralJournalView';
-import { GeneralLedgerView } from './views/GeneralLedgerView';
-import { SimpleReportsView } from './views/SimpleReportsView';
-import { FinancialRatiosView } from './views/FinancialRatiosView';
-import { SettingsView } from './views/SettingsView';
-import { AdminPanelView } from './views/AdminPanelView';
-import { AuthorityPanelView } from './views/AuthorityPanelView';
-import { ActivityLogsView } from './views/ActivityLogsView';
-import { PsakReportView } from './views/PsakReportView';
-import { FiscalReconciliationView } from './views/FiscalReconciliationView';
-import { FiscalOfficialReportView } from './views/FiscalOfficialReportView';
-import { AutoRecordView } from './views/AutoRecordView';
-import { AutoJournalView } from './views/AutoJournalView';
-
-// Modals
 import { TransactionModal } from './components/modals/TransactionModal';
 import { Transaction, TransactionType, User } from './types/accounting';
 
+// Lazy-loaded feature modules to minimize initial JS bundle for Free-Tier bandwidth
+const QuickReportView = lazy(() => import('./views/QuickReportView').then(m => ({ default: m.QuickReportView })));
+const AccountsView = lazy(() => import('./views/AccountsView').then(m => ({ default: m.AccountsView })));
+const GeneralJournalView = lazy(() => import('./views/GeneralJournalView').then(m => ({ default: m.GeneralJournalView })));
+const GeneralLedgerView = lazy(() => import('./views/GeneralLedgerView').then(m => ({ default: m.GeneralLedgerView })));
+const SimpleReportsView = lazy(() => import('./views/SimpleReportsView').then(m => ({ default: m.SimpleReportsView })));
+const FinancialRatiosView = lazy(() => import('./views/FinancialRatiosView').then(m => ({ default: m.FinancialRatiosView })));
+const SettingsView = lazy(() => import('./views/SettingsView').then(m => ({ default: m.SettingsView })));
+const AdminPanelView = lazy(() => import('./views/AdminPanelView').then(m => ({ default: m.AdminPanelView })));
+const AuthorityPanelView = lazy(() => import('./views/AuthorityPanelView').then(m => ({ default: m.AuthorityPanelView })));
+const ActivityLogsView = lazy(() => import('./views/ActivityLogsView').then(m => ({ default: m.ActivityLogsView })));
+const PsakReportView = lazy(() => import('./views/PsakReportView').then(m => ({ default: m.PsakReportView })));
+const FiscalReconciliationView = lazy(() => import('./views/FiscalReconciliationView').then(m => ({ default: m.FiscalReconciliationView })));
+const FiscalOfficialReportView = lazy(() => import('./views/FiscalOfficialReportView').then(m => ({ default: m.FiscalOfficialReportView })));
+const AutoRecordView = lazy(() => import('./views/AutoRecordView').then(m => ({ default: m.AutoRecordView })));
+const AutoJournalView = lazy(() => import('./views/AutoJournalView').then(m => ({ default: m.AutoJournalView })));
+
 const MainContent: React.FC = () => {
-  const { currentUser } = useAccounting();
+  const { currentUser, isDemoMode } = useAccounting();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -36,9 +37,10 @@ const MainContent: React.FC = () => {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // If no user is logged in, show AuthGate
+  // If no user is logged in, show AuthGate (preserve Demo session across browser refresh)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
+      if (isDemoModeActive()) return true;
       const session = sessionStorage.getItem('spectra_auth_session_v1') || localStorage.getItem('spectra_auth_session_v1');
       if (session && session !== 'null' && session !== 'undefined') {
         const parsed = JSON.parse(session);
@@ -66,7 +68,7 @@ const MainContent: React.FC = () => {
     setIsAuthenticated(false);
   };
 
-  if (!isAuthenticated) {
+  if ((!isAuthenticated && !isDemoMode) || (!currentUser && !isDemoMode)) {
     return (
       <AuthGate 
         onAuthenticated={(_user: User) => setIsAuthenticated(true)}
@@ -182,7 +184,15 @@ const MainContent: React.FC = () => {
 
         {/* Dynamic View Container */}
         <main id="main-content" className="flex-1 overflow-y-auto bg-slate-100 pb-20 md:pb-6">
-          {renderActiveView()}
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center min-h-[240px] text-xs font-medium text-slate-500">
+                Memuat modul akuntansi...
+              </div>
+            }
+          >
+            {renderActiveView()}
+          </Suspense>
         </main>
 
         {/* Mobile Thumb-Friendly Bottom Navigation (Phones & Small Tablets) */}

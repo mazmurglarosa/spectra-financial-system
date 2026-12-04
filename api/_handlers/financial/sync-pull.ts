@@ -57,6 +57,23 @@ export default async function handler(req: any, res: any) {
 
     if (setErr) throw new Error(`Settings query failed: ${setErr.message}`);
 
+    // 5. Ambil Epoch Reset Terakhir dari activity_logs untuk mencegah perangkat lain membangkitkan cache lama
+    let lastResetAt = 0;
+    try {
+      const { data: resetLog } = await supabase
+        .from('activity_logs')
+        .select('id')
+        .like('id', 'log-reset-%')
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (resetLog?.id) {
+        const match = String(resetLog.id).match(/^log-reset-(\d+)-/);
+        if (match) lastResetAt = parseInt(match[1], 10) || 0;
+      }
+    } catch {}
+
     // Mapping terpusat ke format model frontend SPECTRA (src/types/accounting.ts)
     const accounts = (rawAccounts || []).map(mapDbAccountToAccount);
     const transactions = (rawTx || []).map(mapDbTransactionToTransaction);
@@ -69,7 +86,8 @@ export default async function handler(req: any, res: any) {
         accounts,
         transactions,
         contacts,
-        settings
+        settings,
+        lastResetAt
       }
     });
   } catch (err: any) {

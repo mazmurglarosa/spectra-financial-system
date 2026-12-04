@@ -39,6 +39,7 @@ import {
 import { useAccounting } from '../context/AccountingContext';
 import { TransactionLine, Transaction } from '../types/accounting';
 import { formatRupiah, exportTableToExcel } from '../utils/accountingCalculations';
+import { validateUploadFile, detectImageOrPdfMime, triggerSafeBlobDownload } from '../utils/fileSecurity';
 import { 
   getPosRules, 
   saveCustomPosRule, 
@@ -554,15 +555,23 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
 
   // Handle File Upload from User
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
 
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Ukuran berkas terlalu besar. Batas maksimal adalah 15 MB.');
+    const validation = validateUploadFile(file, {
+      allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
+      allowedMimes: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf', 'application/x-pdf'],
+      maxBytes: 15 * 1024 * 1024,
+      label: 'Berkas bukti transaksi'
+    });
+    if (!validation.valid) {
+      alert(validation.error || 'Berkas bukti tidak valid.');
+      inputEl.value = '';
       return;
     }
 
-    setReceiptFileName(file.name);
+    setReceiptFileName(validation.sanitizedName);
     // Reset hasil ekstraksi lama agar murni membaca file baru yang diunggah
     setExtractedItems([]);
     setJournalLines([]);
@@ -571,10 +580,15 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
     const reader = new FileReader();
     reader.onload = async (event) => {
       const dataUri = event.target?.result as string;
+      if (!dataUri || !dataUri.startsWith('data:')) {
+        alert('Berkas gagal dibaca atau format biner tidak dikenali.');
+        inputEl.value = '';
+        return;
+      }
       setReceiptImage(dataUri);
 
       // Jika berkas adalah PDF, render pratinjau halaman dengan PDF.js
-      if (isPdfFile(file.name, file.type) || isPdfDataUri(dataUri)) {
+      if (isPdfFile(validation.sanitizedName, file.type) || isPdfDataUri(dataUri)) {
         setIsRenderingPdf(true);
         try {
           const pdfRes = await convertPdfToImages(dataUri, { maxPages: 10, scale: 1.5 });
@@ -594,10 +608,16 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
           setRenderedPdfPages([]);
         } finally {
           setIsRenderingPdf(false);
+          inputEl.value = '';
         }
       } else {
         setRenderedPdfPages([]);
+        inputEl.value = '';
       }
+    };
+    reader.onerror = () => {
+      alert('Gagal membaca berkas dari penyimpanan perangkat. Silakan coba kembali.');
+      inputEl.value = '';
     };
     reader.readAsDataURL(file);
   };
@@ -669,10 +689,11 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
       let driveLink = googleDriveLink;
       if (receiptImage && (!googleDriveLink || !googleDriveLink.includes('drive.google.com'))) {
         try {
+          const detectedMime = detectImageOrPdfMime(receiptImage || receiptFileName, 'image/jpeg');
           const driveRes = await uploadHeavyFileToDrive(
             receiptImage,
             `${nomorBerkas.replace(/\//g, '_')}_${receiptFileName}`,
-            receiptFileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+            detectedMime,
             {
               documentCode: nomorBerkas,
               title: `Bukti Transaksi - ${keterangan || nomorBerkas}`,
@@ -2114,13 +2135,12 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                   type="button"
                   onClick={() => {
                     const csv = exportSpreadsheetRowsToCsv(spreadsheetRows);
-                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `datasheet_bukti_transaksi_${nomorBerkas.replace(/\//g, '_')}.csv`;
-                    a.click();
-                    URL.revokeObjectURL(url);
+                    triggerSafeBlobDownload(
+                      csv,
+                      'text/csv;charset=utf-8;',
+                      `datasheet_bukti_transaksi_${nomorBerkas.replace(/\//g, '_')}.csv`,
+                      true
+                    );
                   }}
                   className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition"
                 >

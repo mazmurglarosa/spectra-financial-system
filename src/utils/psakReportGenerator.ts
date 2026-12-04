@@ -8,6 +8,7 @@ import {
   FiscalReconciliationSummary
 } from './fiscalReconciliation';
 import * as XLSX from 'xlsx';
+import { sanitizeFileName } from './fileSecurity';
 
 export interface PsakLineItem {
   id: string;
@@ -1092,7 +1093,7 @@ export function exportFullPsakWorkbook(data: PsakFinancialStatements) {
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cfRows), 'Arus Kas');
 
-  const safeName = data.companyName.replace(/\s+/g, '_');
+  const safeName = sanitizeFileName(data.companyName, 'SPECTRA');
   const filename = data.isFiscalAdjusted
     ? `Laporan_Keuangan_Resmi_Fiskal_${safeName}_${data.currentYear}.xlsx`
     : `Laporan_Keuangan_Konsolidasian_${safeName}_${data.currentYear}.xlsx`;

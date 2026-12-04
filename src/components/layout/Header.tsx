@@ -4,7 +4,10 @@ import {
   AlertTriangle, 
   Printer, 
   LogOut,
-  Menu
+  Menu,
+  RotateCcw,
+  RefreshCw,
+  FlaskConical
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { calculateBalanceSheet, formatRupiah } from '../../utils/accountingCalculations';
@@ -25,8 +28,12 @@ export const Header: React.FC<HeaderProps> = ({
     accounts, 
     transactions, 
     currentUser, 
-    logout 
+    logout,
+    isDemoMode,
+    resetDemoData,
+    reloadDemoSampleData
   } = useAccounting();
+  const [isResettingDemo, setIsResettingDemo] = useState(false);
 
   // Global balance verification matching SIKEU
   const balanceSheet = calculateBalanceSheet(accounts, transactions);
@@ -50,6 +57,42 @@ export const Header: React.FC<HeaderProps> = ({
         id="top-nav" 
         className="bg-white text-slate-800 border-b border-slate-200/90 sticky top-0 z-30 shadow-xs no-print"
       >
+        {isDemoMode && (
+          <div className="bg-amber-50 border-b border-amber-200 px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-amber-900 font-semibold min-w-0">
+              <FlaskConical className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="truncate">
+                MODE SIMULASI / DEMO KLIEN — Data Sintetis Terisolasi (Tidak Terhubung ke Pembukuan Resmi)
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={isResettingDemo}
+                onClick={async () => {
+                  setIsResettingDemo(true);
+                  try {
+                    await resetDemoData();
+                  } finally {
+                    setIsResettingDemo(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-md bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>{isResettingDemo ? 'Mereset...' : 'Reset Data Demo'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => reloadDemoSampleData()}
+                className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Muat Ulang Data Contoh</span>
+              </button>
+            </div>
+          </div>
+        )}
         <div className="px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
           
           {/* Breadcrumb & Mobile Menu Trigger */}
@@ -68,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
             
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <span className="font-bold text-xs sm:text-sm text-slate-900 tracking-tight truncate max-w-[140px] sm:max-w-xs md:max-w-none">
-                {settings.companyName || 'PT Nirwana Bhumi Energi'}
+                {isDemoMode ? settings.companyName : (settings.companyName || 'PT Nirwana Bhumi Energi')}
               </span>
               <span className="text-slate-300 font-light text-xs hidden sm:inline">/</span>
               <span className="text-xs font-medium text-slate-500 hidden sm:inline truncate">

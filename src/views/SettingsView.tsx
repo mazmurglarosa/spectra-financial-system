@@ -21,6 +21,7 @@ import {
 } from '../utils/accountingCalculations';
 import { PwaInstallBanner } from '../components/common/PwaInstallBanner';
 import { MonthYearPicker } from '../components/common/MonthYearPicker';
+import { sanitizeFileName, triggerSafeBlobDownload, validateUploadFile } from '../utils/fileSecurity';
 import * as XLSX from 'xlsx';
 
 export const SettingsView: React.FC = () => {
@@ -77,18 +78,30 @@ export const SettingsView: React.FC = () => {
 
   const handleDownloadBackup = () => {
     const jsonStr = exportDatabaseJson();
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `SPECTRA_Backup_${formData.companyName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerSafeBlobDownload(
+      jsonStr,
+      'application/json',
+      `SPECTRA_Backup_${formData.companyName}_${new Date().toISOString().split('T')[0]}.json`
+    );
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
+
+    const check = validateUploadFile(file, {
+      allowedExtensions: ['.json'],
+      allowedMimes: ['application/json', 'text/json', 'text/plain'],
+      maxBytes: 25 * 1024 * 1024,
+      label: 'Berkas Backup JSON'
+    });
+    if (!check.valid) {
+      setErrorMsg(check.error || 'Berkas JSON tidak valid.');
+      inputEl.value = '';
+      setTimeout(() => setErrorMsg(''), 5000);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -100,7 +113,12 @@ export const SettingsView: React.FC = () => {
       } else {
         setErrorMsg(res.message);
       }
+      inputEl.value = '';
       setTimeout(() => { setSuccessMsg(''); setErrorMsg(''); }, 5000);
+    };
+    reader.onerror = () => {
+      setErrorMsg('Gagal membaca berkas JSON dari perangkat.');
+      inputEl.value = '';
     };
     reader.readAsText(file);
   };
@@ -159,7 +177,8 @@ export const SettingsView: React.FC = () => {
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(plData), 'Laba Rugi');
 
-    XLSX.writeFile(wb, `SPECTRA_${formData.companyName.replace(/\s+/g, '_')}_Komprehensif.xlsx`);
+    const safeCompany = sanitizeFileName(formData.companyName, 'SPECTRA');
+    XLSX.writeFile(wb, `SPECTRA_${safeCompany}_Komprehensif.xlsx`);
   };
 
   return (

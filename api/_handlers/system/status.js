@@ -14,10 +14,16 @@ export default function handler(req, res) {
     timestamp: new Date().toISOString(),
     endpoints: {
       status: '/api/status',
+      health: '/api/system/health',
       data: '/api/data',
       accounts: '/api/accounts',
       transactions: '/api/transactions',
       sync: '/api/sync'
+    },
+    databaseCheck: {
+      verified: false,
+      mode: 'static_env_only',
+      note: 'Endpoint ini hanya memeriksa keberadaan konfigurasi environment, bukan konektivitas PostgreSQL riil. Gunakan /api/system/health dengan token otorisasi monitoring.'
     },
     envDiagnostics: {
       hasSupabaseUrl: Boolean(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL),
