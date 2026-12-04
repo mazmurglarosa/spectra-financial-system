@@ -360,7 +360,7 @@ async function run() {
   storedDbTxs.set(txPayload.id, { ...txPayload, ref_number: fileCode, total_debit: 252500, total_credit: 252500, idempotency_fingerprint: fp, updated_at: txNow });
   const retryReq: any = {
     method: 'POST',
-    headers: { cookie: `spectra_session=${sessionToken}; spectra_csrf=${csrfToken}`, 'x-csrf-token': csrfToken, origin: 'http://127.0.0.1:4173' },
+    headers: { cookie: `spectra_session=${sessionToken}; spectra_csrf=${csrfToken}`, 'x-csrf-token': csrfToken, 'x-spectra-reset-epoch': '1796370000000', origin: 'http://127.0.0.1:4173' },
     query: {},
     body: { transaction: txPayload }
   };
@@ -393,7 +393,7 @@ async function run() {
   await driveUploadHandler(
     {
       method: 'POST',
-      headers: { cookie: `spectra_session=${sessionToken}; spectra_csrf=${csrfToken}`, 'x-csrf-token': csrfToken, origin: 'http://127.0.0.1:4173' },
+      headers: { cookie: `spectra_session=${sessionToken}; spectra_csrf=${csrfToken}`, 'x-csrf-token': csrfToken, 'x-spectra-reset-epoch': '1796370000000', origin: 'http://127.0.0.1:4173' },
       body: { fileName: '../evil.png', mimeType: 'image/png', base64: Buffer.from('<script>alert(1)</script>').toString('base64') }
     },
     corruptBackendRes
@@ -440,7 +440,7 @@ async function run() {
   await syncPushHandler(
     {
       method: 'POST',
-      headers: { cookie: `spectra_session=${sessionToken}; spectra_csrf=${csrfToken}`, 'x-csrf-token': csrfToken, origin: 'http://127.0.0.1:4173' },
+      headers: { cookie: `spectra_session=${sessionToken}; spectra_csrf=${csrfToken}`, 'x-csrf-token': csrfToken, 'x-spectra-reset-epoch': '1796370000000', origin: 'http://127.0.0.1:4173' },
       body: {
         accounts: [{ id: 'acc_10001', code: '10001', name: 'Kas', pos: 'Nrc', sn: 'Db', debetAwal: 0, kreditAwal: 0 }],
         transactions: [{ ...txPayload, id: 'tx-old-stale', createdAt: 1796360000000, updatedAt: 1796360000000 }]

@@ -568,100 +568,121 @@ export function calculateFinancialRatios(accounts: Account[], transactions: Tran
   const bs = generateBalanceSheet(accounts, transactions);
   const is = generateIncomeStatement(accounts, transactions);
 
+  const safeDiv = (numerator: number, denominator: number, scale = 1, precision = 10): number | null => {
+    if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) return null;
+    const raw = (numerator / denominator) * scale;
+    if (!Number.isFinite(raw)) return null;
+    return Math.round(raw * precision) / precision;
+  };
+
   // Current Ratio = Aset Lancar / Utang Lancar
-  const currentRatio = bs.totalUtangLancar > 0 ? (bs.totalAsetLancar / bs.totalUtangLancar) : bs.totalAsetLancar > 0 ? 99 : 0;
-  
+  const currentRatio = safeDiv(bs.totalAsetLancar, bs.totalUtangLancar, 1, 100);
+
   // Quick Ratio = (Aset Lancar - Persediaan) / Utang Lancar
   const persediaanAcc = accounts.find(a => a.code === '10002');
   const persediaanVal = persediaanAcc ? calculateAccountBalance(persediaanAcc, transactions).endingBalance : 0;
   const quickAssets = Math.max(0, bs.totalAsetLancar - persediaanVal);
-  const quickRatio = bs.totalUtangLancar > 0 ? (quickAssets / bs.totalUtangLancar) : 0;
+  const quickRatio = safeDiv(quickAssets, bs.totalUtangLancar, 1, 100);
 
   // Debt to Asset Ratio = Total Utang / Total Aset
-  const debtToAsset = bs.totalAset > 0 ? (bs.totalKewajiban / bs.totalAset) * 100 : 0;
+  const debtToAsset = safeDiv(bs.totalKewajiban, bs.totalAset, 100, 10);
 
   // Debt to Equity Ratio = Total Utang / Total Ekuitas
-  const debtToEquity = bs.totalEkuitas > 0 ? (bs.totalKewajiban / bs.totalEkuitas) * 100 : 0;
+  const debtToEquity = safeDiv(bs.totalKewajiban, bs.totalEkuitas, 100, 10);
 
   // Net Profit Margin = Laba Bersih / Total Pendapatan
-  const netProfitMargin = is.totalOperasionalRevenue > 0 ? (is.labaBersih / is.totalOperasionalRevenue) * 100 : 0;
+  const netProfitMargin = safeDiv(is.labaBersih, is.totalOperasionalRevenue, 100, 10);
 
   // ROA = Laba Bersih / Total Aset
-  const roa = bs.totalAset > 0 ? (is.labaBersih / bs.totalAset) * 100 : 0;
+  const roa = safeDiv(is.labaBersih, bs.totalAset, 100, 10);
 
   // ROE = Laba Bersih / Total Ekuitas
-  const roe = bs.totalEkuitas > 0 ? (is.labaBersih / bs.totalEkuitas) * 100 : 0;
+  const roe = safeDiv(is.labaBersih, bs.totalEkuitas, 100, 10);
 
   return [
     {
       name: 'Current Ratio (Rasio Lancar)',
       category: 'Likuiditas',
-      value: Math.round(currentRatio * 100) / 100,
-      unit: 'x',
+      value: currentRatio === null ? 'N/A' : currentRatio,
+      unit: currentRatio === null ? '' : 'x',
       benchmark: 'Min. 1.5x - 2.0x',
-      status: currentRatio >= 1.5 ? 'Good' : currentRatio >= 1.0 ? 'Warning' : 'Danger',
+      status: currentRatio === null ? 'Neutral' : currentRatio >= 1.5 ? 'Good' : currentRatio >= 1.0 ? 'Warning' : 'Danger',
       formula: 'Aset Lancar / Utang Lancar',
-      description: 'Kemampuan perusahaan membayar kewajiban jangka pendek dengan aset lancar.'
+      description: currentRatio === null
+        ? 'Belum dapat dihitung (Utang Lancar bernilai Rp 0 / belum ada kewajiban lancar).'
+        : 'Kemampuan perusahaan membayar kewajiban jangka pendek dengan aset lancar.'
     },
     {
       name: 'Quick Ratio (Rasio Cepat)',
       category: 'Likuiditas',
-      value: Math.round(quickRatio * 100) / 100,
-      unit: 'x',
+      value: quickRatio === null ? 'N/A' : quickRatio,
+      unit: quickRatio === null ? '' : 'x',
       benchmark: 'Min. 1.0x',
-      status: quickRatio >= 1.0 ? 'Good' : quickRatio >= 0.8 ? 'Warning' : 'Danger',
+      status: quickRatio === null ? 'Neutral' : quickRatio >= 1.0 ? 'Good' : quickRatio >= 0.8 ? 'Warning' : 'Danger',
       formula: '(Aset Lancar - Persediaan) / Utang Lancar',
-      description: 'Kemampuan membayar kewajiban segera tanpa mengandalkan persediaan.'
+      description: quickRatio === null
+        ? 'Belum dapat dihitung (Utang Lancar bernilai Rp 0 / belum ada kewajiban lancar).'
+        : 'Kemampuan membayar kewajiban segera tanpa mengandalkan persediaan.'
     },
     {
       name: 'Debt to Asset Ratio (DAR)',
       category: 'Solvabilitas',
-      value: Math.round(debtToAsset * 10) / 10,
-      unit: '%',
+      value: debtToAsset === null ? 'N/A' : debtToAsset,
+      unit: debtToAsset === null ? '' : '%',
       benchmark: 'Maks. 50%',
-      status: debtToAsset <= 50 ? 'Good' : debtToAsset <= 70 ? 'Warning' : 'Danger',
+      status: debtToAsset === null ? 'Neutral' : debtToAsset <= 50 ? 'Good' : debtToAsset <= 70 ? 'Warning' : 'Danger',
       formula: '(Total Utang / Total Aset) x 100%',
-      description: 'Persentase aset perusahaan yang didanai dari utang.'
+      description: debtToAsset === null
+        ? 'Belum dapat dihitung (Total Aset masih Rp 0).'
+        : 'Persentase aset perusahaan yang didanai dari utang.'
     },
     {
       name: 'Debt to Equity Ratio (DER)',
       category: 'Solvabilitas',
-      value: Math.round(debtToEquity * 10) / 10,
-      unit: '%',
+      value: debtToEquity === null ? 'N/A' : debtToEquity,
+      unit: debtToEquity === null ? '' : '%',
       benchmark: 'Maks. 100%',
-      status: debtToEquity <= 100 ? 'Good' : debtToEquity <= 150 ? 'Warning' : 'Danger',
+      status: debtToEquity === null ? 'Neutral' : debtToEquity <= 100 ? 'Good' : debtToEquity <= 150 ? 'Warning' : 'Danger',
       formula: '(Total Utang / Total Ekuitas) x 100%',
-      description: 'Perbandingan total utang terhadap modal sendiri perusahaan.'
+      description: debtToEquity === null
+        ? 'Belum dapat dihitung (Total Ekuitas masih Rp 0).'
+        : 'Perbandingan total utang terhadap modal sendiri perusahaan.'
     },
     {
       name: 'Net Profit Margin (NPM)',
       category: 'Profitabilitas',
-      value: Math.round(netProfitMargin * 10) / 10,
-      unit: '%',
+      value: netProfitMargin === null ? 'N/A' : netProfitMargin,
+      unit: netProfitMargin === null ? '' : '%',
       benchmark: 'Min. 10% - 20%',
-      status: netProfitMargin >= 15 ? 'Good' : netProfitMargin > 0 ? 'Warning' : 'Danger',
+      status: netProfitMargin === null ? 'Neutral' : netProfitMargin >= 15 ? 'Good' : netProfitMargin > 0 ? 'Warning' : 'Danger',
       formula: '(Laba Bersih / Pendapatan) x 100%',
-      description: 'Efisiensi perusahaan menghasilkan laba bersih dari setiap rupiah pendapatan.'
+      description: netProfitMargin === null
+        ? 'Belum dapat dihitung (Total Pendapatan operasional masih Rp 0).'
+        : 'Efisiensi perusahaan menghasilkan laba bersih dari setiap rupiah pendapatan.'
     },
     {
       name: 'Return on Assets (ROA)',
       category: 'Profitabilitas',
-      value: Math.round(roa * 10) / 10,
-      unit: '%',
+      value: roa === null ? 'N/A' : roa,
+      unit: roa === null ? '' : '%',
       benchmark: 'Min. 5%',
-      status: roa >= 5 ? 'Good' : roa > 0 ? 'Warning' : 'Danger',
+      status: roa === null ? 'Neutral' : roa >= 5 ? 'Good' : roa > 0 ? 'Warning' : 'Danger',
       formula: '(Laba Bersih / Total Aset) x 100%',
-      description: 'Tingkat pengembalian laba dari seluruh aset yang digunakan.'
+      description: roa === null
+        ? 'Belum dapat dihitung (Total Aset masih Rp 0).'
+        : 'Tingkat pengembalian laba dari seluruh aset yang digunakan.'
     },
     {
       name: 'Return on Equity (ROE)',
       category: 'Profitabilitas',
-      value: Math.round(roe * 10) / 10,
-      unit: '%',
+      value: roe === null ? 'N/A' : roe,
+      unit: roe === null ? '' : '%',
       benchmark: 'Min. 10%',
-      status: roe >= 10 ? 'Good' : roe > 0 ? 'Warning' : 'Danger',
+      status: roe === null ? 'Neutral' : roe >= 10 ? 'Good' : roe > 0 ? 'Warning' : 'Danger',
       formula: '(Laba Bersih / Total Ekuitas) x 100%',
-      description: 'Kemampuan perusahaan menghasilkan laba bagi pemilik modal.'
+      description: roe === null
+        ? 'Belum dapat dihitung (Total Ekuitas masih Rp 0).'
+        : 'Kemampuan perusahaan menghasilkan laba bagi pemilik modal.'
     }
   ];
 }

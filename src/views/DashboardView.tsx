@@ -51,12 +51,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const ratios = calculateFinancialRatios(accounts, transactions);
   const dangerCount = ratios.filter(r => r.status === 'Danger').length;
   const warningCount = ratios.filter(r => r.status === 'Warning').length;
+  const allNeutral = ratios.length > 0 && ratios.every(r => r.status === 'Neutral');
 
   let ratioStatus = 'Kondisi Keuangan Sehat & Optimal';
   let ratioBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
   let ratioSummary = 'Likuiditas lancar sangat aman, struktur modal bebas risiko utang berlebih, dan kinerja operasional stabil.';
 
-  if (dangerCount > 0) {
+  if (allNeutral) {
+    ratioStatus = 'Pembukuan Kosong / Siap (N/A)';
+    ratioBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+    ratioSummary = 'Belum ada transaksi atau kewajiban/aset aktif sehingga rasio bernilai N/A. Silakan mulai pencatatan pembukuan baru.';
+  } else if (dangerCount > 0) {
     ratioStatus = 'Perlu Penyesuaian Rasio';
     ratioBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
     ratioSummary = 'Terdapat indikator rasio yang memerlukan perhatian manajemen untuk optimasi arus kas dan solvabilitas.';

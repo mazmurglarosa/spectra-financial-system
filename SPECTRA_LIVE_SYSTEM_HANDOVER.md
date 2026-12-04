@@ -1,6 +1,6 @@
 # SPECTRA FINANCIAL SYSTEM (SIKEU2) — FINAL LAUNCH, OPERATIONAL TESTING & HANDOVER
 
-**Waktu Pembaruan:** 4 Desember 2026 (`2026-12-04 18:16 WIB` / Asia/Jakarta)  
+**Waktu Pembaruan:** 4 Desember 2026 (`2026-12-04 23:15 WIB` / Asia/Jakarta)  
 **Repository:** `https://github.com/mazmurglarosa/spectra-financial-system.git` (Branch: `main`)
 
 ---
@@ -18,9 +18,14 @@
   * **Bukti Baru dari Audit Token:** Token `supabase` (Production) yang aktif di `mcp_config.json` mengembalikan `HTTP 200` pada `/v1/projects` untuk organisasi `hlhhpjcvpgoyaxgseups`, dan hanya melihat 2 project (`agkldqcrdtmaxipjhrbv` INACTIVE & `drsqwxkkcfqvooqzoyvm` ACTIVE_HEALTHY) — **`xaafjvmdjdlfqdrljjlr` tidak berada dalam akses token tersebut** (kemungkinan di akun/organisasi terpisah atau token ter-scope). Sementara token lama `supabase-staging` di `mcp_config.json` ditolak (`HTTP 401 Invalid access token`).
   * **Blocker Pembuatan Token Otomatis:** Browser automation (`chrome-devtools` MCP) gagal terhubung (`Could not find DevToolsActivePort` ENOENT karena *remote debugging* Chrome di `chrome://inspect/#remote-debugging` belum aktif), dan CLI `supabase` / `clasp` tidak terpasang. Karena itu pembuatan token `SPECTRA-STAGING-MCP` dan eksekusi `012` pada Staging berstatus **`BLOCKED — BUTUH KONEKSI CHROME REMOTE DEBUGGING ATAU TOKEN PAT MANUAL`**.
 
-## 3. Status Vercel (`LIVE VERIFIED` — `2026-12-04 15:15 WIB`)
+## 3. Status Vercel (`LIVE VERIFIED` — `2026-12-04 23:14 WIB`)
 * **URL:** `https://spectra-financial-system.vercel.app`
-* **Endpoint Live (`014d886`):** `GET /` (`200 OK`), `GET /api/system/status` (`200 OK`, `databaseCheck` statis), `GET /api/system/health` (`404 Not Found` — belum ter-deploy), `GET /api/financial/status` unauth (`401`), `GET /api/auth/me` unauth (`401`).
+* **Deployment Production Aktif:** Commit **`5b4f5ee`** (`DEP 8290836132`, `vercel[bot]`, `state=success`, bundle JS entry `assets/index-v9OsJPXQ.js`).
+* **Endpoint Live (`5b4f5ee`):**
+  * `GET /` (`200 OK`, `AuthGate` bersih tanpa pre-fill `mazmur.larosa` / admin bypass; Client Demo Mode terverifikasi Desktop `1280×860` & Mobile `502×860` `overflowX: false` dengan `0` panggilan ke `supabase.co`/Drive/Groq).
+  * `GET /api/system/status` (`200 OK`, `databaseCheck: { verified: false, mode: "static_env_only" }`, `hasSupabaseUrl: true`, `supabaseHost: "drsqwxkkcfqvooqzoyvm.supabase.co"`, `hasServiceRoleKey: true`, `hasAnonKey: true`, `hasSessionSecret: true`, `hasGroqApiKey: true`, `vercelEnv: "production"`).
+  * `GET /api/system/health` (`HTTP 503 misconfigured` — endpoint baru aktif dan fail-closed karena `MONITOR_HEALTH_SECRET` belum dikonfigurasi di Vercel Production).
+  * `GET /api/financial/status` (`401`), `GET /api/financial/accounts` (`401`), `GET /api/auth/me` (`401`).
 
 ## 4. Status Paket, Kuota Gratis & Ketentuan Hosting (`Rp0` Tambahan)
 * **Paket Aktif:** Supabase Free (`12 MB` / 500 MB) + Vercel Hobby. **Tidak ada add-on, Pro plan, atau billing berbayar yang diaktifkan (Rp0 biaya tambahan).** Dashboard billing/egress exact Vercel & Supabase berstatus `UNVERIFIED` via API.
@@ -28,8 +33,11 @@
 * **Risiko & Ketentuan Hosting:** Supabase Free tetap berisiko *auto-pause* (~7 hari inaktif). Vercel Hobby melarang penggunaan komersial; untuk demonstrasi penjualan komersial tanpa upgrade Vercel, gunakan build Demo Mode **lokal (`npm run build && npm run preview`)** atau static host gratis berizin komersial.
 
 ## 5. Commit GitHub & Status Workspace
-* **Deployment Aktif di Vercel:** `014d886`
-* **Perubahan Lokal (Belum Commit/Deploy, sesuai `git status -s`):** **27 file modified** + **14 file/folder untracked** (termasuk `SPECTRA_TEST_FIXTURE.json`, `api/_lib/resetGuard.ts`, `src/utils/fileSecurity.ts`, `src/services/demoModeService.ts`, `api/_handlers/system/health.ts`, `appsscript.json`, `supabase/migrations/012_production_security_and_freetier_opt.sql`, `.github/workflows/supabase-health-monitor.yml`, `docs/DISASTER_RECOVERY_RUNBOOK.md`, dan suite tes).
+* **Deployment Aktif di Vercel & `origin/main`:** **`5b4f5ee`** (`feat(spectra): production hardening, client demo mode, anti-resurrection guard, and upload/download security` — 42 file di-commit & di-push bersih tanpa secret atau data perusahaan).
+* **File Belum Di-push (Disimpan Lokal Aman):** `.github/workflows/supabase-health-monitor.yml` (ditahan lokal karena OAuth App GitHub lokal belum memiliki scope `workflow` dan `MONITOR_HEALTH_SECRET` belum diisi pada GitHub Repository Secrets).
+* **Penyelarasan & Utilitas Baru (`23:11 WIB`):**
+  * `supabase/migrations/012_production_security_and_freetier_opt.sql` diselaraskan ke **security-only** sesuai SQL Staging admin (tanpa `DROP INDEX idx_accounts_code` maupun `DELETE FROM rate_limits`).
+  * `scripts/recover_production_admin_password.mjs` ditambahkan untuk pemulihan password akun administrator eksisting (`usr-prod-admin-01` / `admin`, Argon2id `api/_lib/hash.ts`) secara lokal & interaktif tanpa duplikasi akun maupun perubahan pembukuan.
 
 ## 6. Arsitektur Frontend & Backend
 * **Frontend:** React `^19.2.8` + Vite `^8.3.0` + TS `~6.0.2`. `App.tsx` me-lazy-load 15 view sekunder; `AccountingContext.tsx` mengelola COA/Jurnal/Settings + **Client Demo Mode** terisolasi (`spectra_demo_*`, nol network call ke Production).
@@ -88,19 +96,20 @@ Diujikan melalui [test_fixture_acceptance.ts](file:///c:/Users/Mazmur%20Gusti%20
 * **T07–T11 (`PASS`):** Export CSV & sanitasi nama berkas aman, JSON roundtrip bebas kredensial & wajib seimbang, penolakan upload kosong/`exe`/oversized/>magic-bytes (`HTTP 400`), penolakan request unauthenticated (`HTTP 401`), dan isolasi kegagalan tanpa sukses palsu.
 * **T12–T14 (`PASS`):** Reset Demo mengosongkan data demo (`0` transaksi/receipt, `BT/0001`, 0 efek Production), **Backend Anti-Resurrection Guard (`validateWriteResetGeneration`) menolak payload stale epoch / pre-reset transaction dengan `HTTP 409` (`STALE_RESET_GENERATION` & `STALE_PRE_RESET_TRANSACTION`)**, dan dataset contoh hanya kembali saat dimuat ulang eksplisit (`initializeDemoStorage(true)`).
 
-**Ringkasan Build, Pengujian Lokal & Browser (`2026-12-04 18:05 WIB`):**
+**Ringkasan Build, Pengujian Lokal & Browser Live (`2026-12-04 23:14 WIB`):**
+* `npx --yes tsx scripts/recover_production_admin_password.mjs --self-test`: **LOCAL TESTED — PASS** (isolasi host `drsqwxkkcfqvooqzoyvm`, validasi target, Argon2id hash/verify)
 * `npx tsc -p tsconfig.serverless.json`: **LOCAL TESTED — PASS (`EXIT=0`)**
-* `npm run build` (`tsc -b && vite build`): **LOCAL TESTED — PASS (`EXIT=0`, `901ms`, `2023` modul, entry JS `408.28 kB` / `108.12 kB` gzip)**
-* `test_fixture_acceptance.ts`: **MOCK TESTED — PASS (`14/14 cases T01-T14`)**
-* `test_demo_mode_and_reset.ts`: **MOCK TESTED — PASS (`All 8 assertions`, 0 mutasi prod, 0 fetch call)**
-* Suite regresi backend/router/reset/auto-record lainnya (8 suite dijalankan pada `15:22 WIB`): **MOCK TESTED — PASS (`EXIT=0`)**
-* **Chrome Browser Smoke Test (`http://127.0.0.1:4173/`, `BROWSER_VERIFIED` — `2026-12-04 18:02–18:05 WIB`):**
-  * **`AuthGate`:** Terverifikasi bebas pre-fill `mazmur.larosa`, bebas tombol admin bypass, bebas console error, dan **0 request** ke `supabase.co` / `/api/financial/*`.
-  * **Client Demo Mode (`Desktop` & `Refresh F5`):** Transisi masuk ke `PT Nusantara Solusi Digital (DEMO)`, `Neraca Seimbang` (`Rp 173.800.000`, `4` transaksi), menu `Administrator`/`Otoritas` tersembunyi, `Auto Record` lazy-load mulus, bertahan pasca-`F5` dengan **0 panggilan jaringan** ke Supabase/Drive/Groq.
-  * **Demo Reset & Reload (`F5` -> `Muat Ulang Data Contoh`):** Klik `Reset Data Demo` mengosongkan transaksi & saldo menjadi `0` (`Rp 0`) dan tetap `0` setelah `F5`; klik `Muat Ulang Data Contoh` memulihkan `4` transaksi.
-  * **Mobile Viewport (`resize_page` -> `scrollWidth: 502`, `innerWidth: 502`):** `overflowX: false`, `MobileBottomNav` & banner simulasi tampil utuh tanpa terpotong.
-* **Supabase Dashboard PAT Automation (`chrome-devtools` — `18:14 WIB`):** Setelah konfirmasi user *"Sudah login"*, verifikasi ulang membuktikan profil Chrome utama (`PID 18376`, `User Data`) masih tidak memiliki `DevToolsActivePort` / port listening remote debugging, sedangkan jendela Chrome `chrome-devtools` MCP (`PID 4656`, `.cache/chrome-devtools-mcp/chrome-profile`) masih terarah ke `Sign in | Supabase Dashboard` (`401`). Pembuatan token `SPECTRA-STAGING-MCP` tetap menunggu login pada jendela Chrome `chrome-devtools` atau aktivasi `DevToolsActivePort` + `--autoConnect` pada Chrome utama.
-* **Apps Script & GitHub Secrets Check (`18:15 WIB`):** `appsscript.json` (`spreadsheets` + `drive` scopes) & `google_apps_script_bot.js` siap di workspace (`clasp` tidak terpasang). `gh secret list` pada `mazmurglarosa/spectra-financial-system` masih kosong (0 secret — `MONITOR_HEALTH_SECRET` belum terpasang untuk `.github/workflows/supabase-health-monitor.yml`).
+* `npm run build` (`tsc -b && vite build`): **LOCAL TESTED — PASS (`EXIT=0`, `962ms`, `2023` modul, entry JS `408.28 kB` / `108.12 kB` gzip)**
+* `test_fixture_acceptance.ts`: **MOCK TESTED — PASS (`14/14 cases T01-T14`, `0` prod writes, `0` external fetches)**
+* `test_demo_mode_and_reset.ts`: **MOCK TESTED — PASS (`All 8 assertions`)**
+* **Live Browser Smoke Test pada `https://spectra-financial-system.vercel.app/` (`BROWSER_VERIFIED` — `2026-12-04 23:14 WIB`, Commit `5b4f5ee`):**
+  * **`AuthGate`:** Terverifikasi bebas pre-fill `mazmur.larosa`, bebas tombol admin bypass, bebas console JS error, dan **0 request** ke `drsqwxkkcfqvooqzoyvm.supabase.co` maupun `/api/financial/*`.
+  * **Client Demo Mode (`Desktop` `1280×860` & `Mobile` `502×860`):** Transisi ke `PT Nusantara Solusi Digital (DEMO)`, `Neraca Seimbang` (`Rp 173.800.000`, `4` transaksi), `AutoRecordView` & `AutoJournalView` lazy-load mulus, mobile `overflowX: false`, dan **0 panggilan jaringan** ke Supabase/Drive/Groq.
+* **Status Autentikasi Staging, Admin Recovery, & Apps Script (`23:14 WIB`):**
+  * `supabase-staging` (`xaafjvmdjdlfqdrljjlr`) masih `HTTP 401`, sehingga verifikasi efektif migrasi `012` Staging berstatus `NOT VERIFIED`; karena itu migrasi `012` **belum diterapkan ke Production `drsqwxkkcfqvooqzoyvm`** (masih menampilkan policy `"Allow public all on ..."`).
+  * Utilitas `scripts/recover_production_admin_password.mjs` siap dijalankan admin secara lokal memakai `SUPABASE_SERVICE_ROLE_KEY` Production.
+  * `clasp` CLI tidak terpasang & profil Chrome MCP tidak login Google (`accounts.google.com` memblokir browser terautomasi `--enable-automation`), sehingga redeploy Google Apps Script **SPECTRA Bot** belum dapat diotomatisasi.
+  * `gh secret list` masih kosong (`MONITOR_HEALTH_SECRET` belum terpasang di Vercel & GitHub Secrets).
 
 ## 15–17. Status Reset, Google Drive/Spreadsheet & Bukti Anti-Resurrection
 * **Reset Demo (`LOCAL/MOCK TESTED`):** Mengosongkan transaksi, saldo akun/kontak, receipt, draft, & sequence ke `BT/0001/`, bertahan `0` saat refresh (`F5`), tidak memanggil jaringan Production.
@@ -113,18 +122,19 @@ Diujikan melalui [test_fixture_acceptance.ts](file:///c:/Users/Mazmur%20Gusti%20
 * Backend API & Reset Guard: `api/_lib/resetGuard.ts`, `api/_handlers/financial/sync-pull.ts`, `api/_handlers/financial/sync-push.ts`, `api/_handlers/financial/transactions.ts`, `api/_handlers/financial/drive-upload.ts`, `api/_handlers/system/health.ts`, `api/_handlers/auth/login.ts`
 * Infrastruktur & SQL: `appsscript.json`, `google_apps_script_bot.js`, `supabase/migrations/012_production_security_and_freetier_opt.sql`, `.github/workflows/supabase-health-monitor.yml`, `SPECTRA_TEST_FIXTURE.json`
 
-## 19. Tindakan Administrator (Terpadu — Pilih Opsi Paling Praktis)
-1. **Buka Akses Staging (`xaafjvmdjdlfqdrljjlr`) — pilih salah satu:**
-   * *Opsi A (Otomatis oleh Antigravity):* Buka Chrome pada profil yang login ke akun pemilik `spectra-staging`, aktifkan *remote debugging* di `chrome://inspect/#remote-debugging`, pastikan Anda sudah login di `https://supabase.com/dashboard/account/tokens`, lalu beri tahu saya untuk menjalankan pembuatan token scoped `SPECTRA-STAGING-MCP` + migrasi `012` di Staging.
-   * *Opsi B (1 Perintah Lokal):* Buat token scoped `SPECTRA-STAGING-MCP` secara manual (6 izin sesuai desain), lalu jalankan `$env:SUPABASE_STAGING_PAT="<token>" ; node scripts/set_staging_mcp.mjs` di PowerShell lokal (jangan paste token ke chat).
-2. **Eksekusi & Uji Migrasi `012` Secara Bertahap:** Setelah token Staging terhubung, jalankan `supabase/migrations/012_production_security_and_freetier_opt.sql` di **Staging**, verifikasi login/transaksi/reset, baru beri persetujuan eksplisit untuk **Production (`drsqwxkkcfqvooqzoyvm`)**.
-3. **Salin & Redeploy Google Apps Script SPECTRA Bot (Non-IMS):** Tempel `appsscript.json` & `google_apps_script_bot.js` (`clasp` CLI tidak tersedia & browser automation terblokir), selesaikan izin OAuth Google Drive, lalu **Deploy -> New version** (pastikan `doGet()` mengembalikan `"driveAuthorized": true`).
-4. **Setujui Commit & Deploy Lokal ke Vercel + Secrets Monitoring:** Commit perubahan lokal setelah review, isi `MONITOR_HEALTH_SECRET` di Vercel & GitHub Secrets (CLI `gh` sudah login `mazmurglarosa`), lalu deploy Preview -> Production.
-5. **Uji Browser Singkat Demo Mode:** Buka preview/deploy di Chrome -> masuk Mode Demo Klien -> refresh (`F5`) -> uji contoh Auto Record -> posting ke Jurnal -> export CSV/Excel/JSON -> Reset Data Demo -> refresh (tetap `0`) -> Muat Ulang Data Contoh.
+## 19. Tindakan Minimum Administrator yang Masih Diperlukan
+1. **Pulihkan Password Admin Production Secara Lokal (1 Perintah TTY Masked):**
+   * Jalankan di PowerShell workspace dengan `SUPABASE_SERVICE_ROLE_KEY` Production: `npx --yes tsx scripts/recover_production_admin_password.mjs` (menggunakan Argon2id resmi pada `usr-prod-admin-01` dan langsung menguji login `POST https://spectra-financial-system.vercel.app/api/auth/login`).
+2. **Verifikasi Staging & Terapkan Migrasi `012` Security-Only ke Production:**
+   * Hubungkan token Staging via `node scripts/set_staging_mcp.mjs` atau uji login/transaksi/sync Staging; setelah terverifikasi, jalankan `supabase/migrations/012_production_security_and_freetier_opt.sql` di SQL Editor **Production (`drsqwxkkcfqvooqzoyvm`)** (non-IMS).
+3. **Redeploy Google Apps Script SPECTRA Bot (Non-IMS):**
+   * Tempel `appsscript.json` & `google_apps_script_bot.js` ke Apps Script **SPECTRA Bot**, setujui OAuth Drive, lalu **Deploy -> New version** sampai `doGet()` mengembalikan `"driveAuthorized": true` & `"backupFolderReady": true`.
+4. **Aktifkan Secret Monitoring (`MONITOR_HEALTH_SECRET`) & Workflow GitHub Actions:**
+   * Setel `MONITOR_HEALTH_SECRET` (minimal 16 karakter acak) pada Vercel Environment Variables & GitHub Repository Secrets, segarkan scope `gh auth refresh -s workflow`, lalu commit & push `.github/workflows/supabase-health-monitor.yml` beserta pembaruan `SPECTRA_LIVE_SYSTEM_HANDOVER.md`.
 
 ## 20. Keputusan Kelayakan Akhir
 
 | Lingkungan | Keputusan Akhir | Ringkasan Bukti & Batasan |
 | :--- | :--- | :--- |
-| **Demo Lokal (`npm run build && npm run preview`)** | **`DEMO LOCAL READY`** *(terverifikasi **`BROWSER_VERIFIED`** Desktop & Mobile pada `2026-12-04 18:05 WIB`)* | Build `vite build` `901ms` (`408.28 kB` entry JS), `AuthGate` 0 leak sebelum login, Demo Mode & Reset + `F5` + Mobile overflow `false` teruji langsung di Chrome, seluruh uji lokal/mock `PASS` (`EXIT=0`), Rp0 biaya tambahan. |
-| **Demo Online & Production (`vercel.app` & `drsqwxkkcfqvooqzoyvm`)** | **`BLOCKED — ADMIN ACTION REQUIRED`** | Server live masih commit `014d886`, migrasi `012` terblokir kredensial token Staging (`401 Invalid access token`), dan Apps Script baru belum di-redeploy `New version`. |
+| **Website Production (`https://spectra-financial-system.vercel.app/` — Commit `5b4f5ee`)** | **`LIVE DEPLOYED (PARTIAL / SECURITY & BOT ACTIONS PENDING)`** *(terverifikasi **`BROWSER_VERIFIED`** `2026-12-04 23:14 WIB`)* | UI terbaru live (`5b4f5ee`), `AuthGate` & API `/api/financial/*` (`401`) terproteksi, Demo Mode & lazy loading mulus, Vercel Hobby & Supabase Free tanpa biaya tambahan (`Rp0`). Login admin menunggu eksekusi lokal `recover_production_admin_password.mjs`, migrasi `012` Production menunggu verifikasi Staging, Apps Script **SPECTRA Bot** & `MONITOR_HEALTH_SECRET` menunggu otorisasi/konfigurasi admin. |
+| **Demo Lokal (`npm run build && npm run preview`)** | **`DEMO LOCAL READY`** | Terisolasi total (`0` network call eksternal), cocok untuk demo komersial tanpa menyentuh kuota maupun batasan Vercel Hobby. |

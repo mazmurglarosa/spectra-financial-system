@@ -193,7 +193,7 @@ export interface WorksheetRow {
 export interface FinancialRatio {
   name: string;
   category: 'Likuiditas' | 'Solvabilitas' | 'Profitabilitas' | 'Aktivitas';
-  value: number;
+  value: number | 'N/A';
   unit: string;
   benchmark: string;
   status: 'Good' | 'Warning' | 'Danger' | 'Neutral';

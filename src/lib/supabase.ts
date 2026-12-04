@@ -161,6 +161,8 @@ async function callFinancialGateway(endpoint: string, options: RequestInit = {})
     const err = new Error(errJson?.error || `HTTP ${res.status}: Gagal memproses permintaan.`);
     (err as any).status = res.status;
     (err as any).errorCode = errJson?.errorCode;
+    (err as any).diagnosticCategory = errJson?.diagnosticCategory;
+    (err as any).remediation = errJson?.remediation;
     (err as any).retryAfter = retryAfter;
     throw err;
   }
@@ -713,7 +715,36 @@ export async function deleteTransactionFromSupabase(id: string): Promise<{ succe
   return { success: true };
 }
 
+export async function probeResetSystemHealth(testAuth = false): Promise<{
+  success: boolean;
+  ready?: boolean;
+  environment?: string;
+  supabaseConnected?: boolean;
+  activeTxCount?: number | null;
+  category?: string;
+  message?: string;
+  remediation?: string;
+  driveAuthorized?: boolean;
+  backupFolderReady?: boolean;
+  postAuthVerified?: boolean | null;
+}> {
+  if (typeof window === 'undefined') return { success: false, ready: false };
+  try {
+    const res = await callFinancialGateway(`/api/financial/reset${testAuth ? '?testAuth=1' : ''}`, {
+      method: 'GET'
+    });
+    return res || { success: false, ready: false, message: 'Tidak ada respons diagnostik reset.' };
+  } catch (e: any) {
+    return {
+      success: false,
+      ready: false,
+      message: e?.message || 'Gagal memeriksa kesiapan Reset Sistem.'
+    };
+  }
+}
+
 export async function deleteAllTransactionsFromSupabase(options?: {
+  pin?: string;
   confirmCode?: string;
   clearSpreadsheet?: boolean;
   clearDrive?: boolean;
@@ -723,7 +754,11 @@ export async function deleteAllTransactionsFromSupabase(options?: {
   status?: 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED' | 'REJECTED';
   message?: string;
   error?: string;
+  errorCode?: string;
+  diagnosticCategory?: string;
+  remediation?: string;
   databaseReset?: boolean;
+  serverResetEpoch?: number;
   deletedTransactionsCount?: number;
   spreadsheetReset?: boolean;
   spreadsheetMessage?: string;
@@ -737,6 +772,7 @@ export async function deleteAllTransactionsFromSupabase(options?: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          pin: options?.pin || '',
           confirmCode: options?.confirmCode || 'RESET-SPECTRA',
           clearSpreadsheet: options?.clearSpreadsheet !== false,
           clearDrive: options?.clearDrive === true,
@@ -750,6 +786,9 @@ export async function deleteAllTransactionsFromSupabase(options?: {
         success: false,
         status: 'FAILED',
         error: e?.message || 'Gagal memproses reset di server gateway.',
+        errorCode: e?.errorCode,
+        diagnosticCategory: e?.diagnosticCategory,
+        remediation: e?.remediation,
         databaseReset: false
       };
     }

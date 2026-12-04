@@ -26,7 +26,7 @@ const FINANCIAL_ROUTES: Record<string, RouteDefinition> = {
   'sync-push': { methods: ['POST', 'OPTIONS'], handler: syncPushHandler },
   'spreadsheet-sync': { methods: ['POST', 'OPTIONS'], handler: spreadsheetSyncHandler },
   'drive-upload': { methods: ['POST', 'OPTIONS'], handler: driveUploadHandler },
-  'reset': { methods: ['POST', 'OPTIONS'], handler: resetHandler },
+  'reset': { methods: ['GET', 'POST', 'OPTIONS'], handler: resetHandler },
   'restore': { methods: ['POST', 'OPTIONS'], handler: restoreHandler }
 };
 

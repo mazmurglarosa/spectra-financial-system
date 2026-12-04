@@ -1,6 +1,10 @@
 import { authenticateFinancialRequest } from '../../_lib/financialAuth.js';
 import { checkRateLimitCentralized, getClientIp } from '../../_lib/rateLimit.js';
-import { detectServerEnvironment } from './spreadsheet-sync.js';
+import {
+  resolveSpectraBotConfig,
+  validateSpectraWebhookUrl,
+  postSpectraBotAction
+} from '../../_lib/appsScriptBot.js';
 import crypto from 'crypto';
 
 /**
@@ -58,54 +62,36 @@ export default async function handler(req: any, res: any) {
 
     // 4. Ambil dari Google Drive jika fileId disediakan
     if (fileId && !snapshotData) {
-      const envCtx = detectServerEnvironment(req, (supabase as any)?.supabaseUrl);
-      let targetWebhookUrl = '';
-      let targetBotSecret = '';
-
-      if (envCtx.isProduction) {
-        targetWebhookUrl = (process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL_PRODUCTION || process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL || '').trim();
-        targetBotSecret = (process.env.SPECTRA_BOT_SECRET_PRODUCTION || process.env.SPECTRA_BOT_SECRET || '').trim();
-      } else {
-        targetWebhookUrl = (process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL_STAGING || process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL || '').trim();
-        targetBotSecret = (process.env.SPECTRA_BOT_SECRET_STAGING || process.env.SPECTRA_BOT_SECRET || '').trim();
-      }
-
-      if (!targetWebhookUrl || !targetBotSecret) {
+      const botCfg = resolveSpectraBotConfig(req, (supabase as any)?.supabaseUrl);
+      const urlIssue = validateSpectraWebhookUrl(botCfg.webhookUrl, botCfg.botSecret, botCfg.environmentName);
+      if (urlIssue) {
         return res.status(500).json({
           success: false,
           status: 'FAILED',
-          error: 'Webhook Google Apps Script belum disetel untuk membaca cadangan dari Google Drive.'
+          errorCode: urlIssue.category,
+          error: `${urlIssue.message}${urlIssue.remediation ? ' ' + urlIssue.remediation : ''}`
         });
       }
 
-      const readCtrl = new AbortController();
-      const readTimeout = setTimeout(() => readCtrl.abort(), 20000);
-      const readRes = await fetch(targetWebhookUrl.trim(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'READ_BACKUP_JSON',
-          secret: targetBotSecret,
-          fileId: fileId,
-          timestamp: new Date().toISOString(),
-          nonce: crypto.randomBytes(16).toString('hex')
-        }),
-        signal: readCtrl.signal,
-        redirect: 'follow'
-      });
-      clearTimeout(readTimeout);
+      const readCall = await postSpectraBotAction(
+        botCfg.webhookUrl,
+        botCfg.botSecret,
+        'READ_BACKUP_JSON',
+        { fileId },
+        20000
+      );
 
-      const readResult: any = await readRes.json().catch(() => null);
-      if (!readResult || (readResult.status !== 'success' && !readResult.success) || !readResult.content) {
+      if (!readCall.ok || !readCall.data?.content) {
         return res.status(500).json({
           success: false,
           status: 'FAILED',
-          error: `Gagal membaca file backup dari Google Drive: ${readResult?.message || `HTTP ${readRes.status}`}`
+          errorCode: readCall.category,
+          error: `Gagal membaca file backup dari Google Drive: ${readCall.message}${readCall.remediation ? ' ' + readCall.remediation : ''}`
         });
       }
 
       try {
-        snapshotData = typeof readResult.content === 'string' ? JSON.parse(readResult.content) : readResult.content;
+        snapshotData = typeof readCall.data.content === 'string' ? JSON.parse(readCall.data.content) : readCall.data.content;
       } catch (pErr: any) {
         return res.status(500).json({
           success: false,

@@ -1,7 +1,7 @@
 import { authenticateFinancialRequest } from '../../_lib/financialAuth.js';
 import { mapDbTransactionToTransaction, mapTransactionToDb, computeTransactionFingerprint } from '../../_lib/accountingMapper.js';
 import { validateTransactionStrict } from '../../_lib/transactionValidator.js';
-import { validateWriteResetGeneration } from '../../_lib/resetGuard.js';
+import { validateWriteResetGeneration, checkConcurrentResetAfterWrite } from '../../_lib/resetGuard.js';
 
 /**
  * /api/financial/transactions
@@ -149,6 +149,20 @@ export default async function handler(req: any, res: any) {
           });
         }
         throw new Error(rpcErr.message);
+      }
+
+      // Race-condition guard: pastikan tidak ada Reset Sistem yang baru commit di tengah eksekusi
+      const postWriteCheck = await checkConcurrentResetAfterWrite(supabase, resetGuard.serverResetEpoch);
+      if (!postWriteCheck.ok) {
+        if (!existingTx) {
+          try { await supabase.from('transactions').delete().eq('id', dbRow.id); } catch {}
+        }
+        return res.status(409).json({
+          success: false,
+          errorCode: 'CONCURRENT_RESET_DETECTED',
+          serverResetEpoch: postWriteCheck.latestResetEpoch,
+          error: 'Reset Sistem berjalan bersamaan dengan pengiriman transaksi ini. Transaksi dibatalkan demi mencegah kebangkitan data lama.'
+        });
       }
 
       // Audit Log

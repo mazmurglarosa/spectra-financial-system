@@ -1,5 +1,6 @@
 import { authenticateFinancialRequest } from '../../_lib/financialAuth.js';
 import { mapDbAccountToAccount, mapAccountToDb } from '../../_lib/accountingMapper.js';
+import { validateWriteResetGeneration } from '../../_lib/resetGuard.js';
 
 /**
  * /api/financial/accounts
@@ -47,6 +48,16 @@ export default async function handler(req: any, res: any) {
     }
 
     try {
+      const resetGuard = await validateWriteResetGeneration(req, supabase);
+      if (!resetGuard.allowed) {
+        return res.status(resetGuard.status || 409).json({
+          success: false,
+          errorCode: resetGuard.errorCode || 'STALE_RESET_GENERATION',
+          serverResetEpoch: resetGuard.serverResetEpoch,
+          error: resetGuard.error
+        });
+      }
+
       const rows = accountsInput.map(mapAccountToDb);
 
       const { error: upsertErr } = await supabase.from('accounts').upsert(rows, { onConflict: 'id' });

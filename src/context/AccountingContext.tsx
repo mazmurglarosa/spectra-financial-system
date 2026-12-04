@@ -127,11 +127,13 @@ interface AccountingContextType {
   // Settings & DB
   updateSettings: (newSettings: Partial<CompanySettings>) => void;
   resetToDefault: () => void;
-  resetWithPin: (pin: string, options?: { confirmCode?: string; clearDrive?: boolean; zeroAccounts?: boolean }) => Promise<{
+  resetWithPin: (pin: string, options?: { confirmCode?: string; clearDrive?: boolean; zeroAccounts?: boolean; onStageChange?: (stage: number) => void }) => Promise<{
     success: boolean;
     status?: 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED';
     message: string;
     error?: string;
+    errorCode?: string;
+    remediation?: string;
     deletedTransactionsCount?: number;
     spreadsheetReset?: boolean;
     recoveryProcedure?: string;
@@ -671,20 +673,27 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setFiscalState(payload);
         localStorage.setItem(STORAGE_KEYS.FISCAL, JSON.stringify(payload));
       } else if (type === 'RESET_FULL') {
+        const msgEpoch = Number(event.data?.timestamp) || Date.now();
         resetGenerationRef.current += 1;
-        markLocalResetEpoch(Date.now());
+        markLocalResetEpoch(msgEpoch);
         setTransactions([]);
         localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
         localStorage.setItem('sikeu_transactions_v3', JSON.stringify([]));
         localStorage.setItem('sikeu_transactions', JSON.stringify([]));
+        localStorage.setItem('sikeu_mock_cleared_v1', 'true');
         localStorage.removeItem(SPECTRA_DELETED_TOMBSTONES_KEY);
+        setFiscalState(DEFAULT_FISCAL_STATE);
+        localStorage.removeItem(STORAGE_KEYS.FISCAL);
         if (payload?.accounts) {
           setAccounts(payload.accounts);
           localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(payload.accounts));
+          localStorage.setItem('sikeu_coa_v3', JSON.stringify(payload.accounts));
+          localStorage.setItem('sikeu_accounts_v3', JSON.stringify(payload.accounts));
         }
         if (payload?.contacts) {
           setContacts(payload.contacts);
           localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(payload.contacts));
+          localStorage.setItem('sikeu_contacts_v3', JSON.stringify(payload.contacts));
         }
         resetAutoRecordState().catch(console.error);
       } else if (type === 'ALL' && payload) {
@@ -752,28 +761,34 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           const cloudHasAnyBalances = cloudAccountsRaw.some(a => (Number(a.debetAwal) || 0) > 0 || (Number(a.kreditAwal) || 0) > 0);
 
           // ANTI-RESURRECTION GUARD: Jika Cloud memiliki epoch Reset atomik lebih baru daripada cache perangkat ini
-          if (cloudLastResetAt > localResetEpoch && cloudTxRaw.length === 0 && !cloudHasAnyBalances) {
-            const zeroedLocalAccounts = (cloudAccountsRaw.length > 0 ? cloudAccountsRaw : defaultAccounts)
-              .map(a => ({ ...a, debetAwal: 0, kreditAwal: 0 }))
-              .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-            const zeroedLocalContacts = (Array.isArray(res.data.contacts) ? res.data.contacts : DEFAULT_CONTACTS)
-              .map(c => ({ ...c, balance: 0 }));
-
-            setTransactions([]);
-            setAccounts(zeroedLocalAccounts);
-            setContacts(zeroedLocalContacts);
-            localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
-            localStorage.setItem('sikeu_transactions_v3', JSON.stringify([]));
-            localStorage.setItem('sikeu_transactions', JSON.stringify([]));
-            localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(zeroedLocalAccounts));
-            localStorage.setItem('sikeu_coa_v3', JSON.stringify(zeroedLocalAccounts));
-            localStorage.setItem('sikeu_accounts_v3', JSON.stringify(zeroedLocalAccounts));
-            localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(zeroedLocalContacts));
-            localStorage.setItem('sikeu_contacts_v3', JSON.stringify(zeroedLocalContacts));
-            localStorage.removeItem(SPECTRA_DELETED_TOMBSTONES_KEY);
+          if (cloudLastResetAt > localResetEpoch) {
             markLocalResetEpoch(cloudLastResetAt);
+            localStorage.setItem('sikeu_mock_cleared_v1', 'true');
+            localStorage.removeItem(SPECTRA_DELETED_TOMBSTONES_KEY);
+            setFiscalState(DEFAULT_FISCAL_STATE);
+            localStorage.removeItem(STORAGE_KEYS.FISCAL);
             await resetAutoRecordState();
-            return;
+
+            if (cloudTxRaw.length === 0 && !cloudHasAnyBalances) {
+              const zeroedLocalAccounts = (cloudAccountsRaw.length > 0 ? cloudAccountsRaw : defaultAccounts)
+                .map(a => ({ ...a, debetAwal: 0, kreditAwal: 0 }))
+                .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+              const zeroedLocalContacts = (Array.isArray(res.data.contacts) ? res.data.contacts : DEFAULT_CONTACTS)
+                .map(c => ({ ...c, balance: 0 }));
+
+              setTransactions([]);
+              setAccounts(zeroedLocalAccounts);
+              setContacts(zeroedLocalContacts);
+              localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
+              localStorage.setItem('sikeu_transactions_v3', JSON.stringify([]));
+              localStorage.setItem('sikeu_transactions', JSON.stringify([]));
+              localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(zeroedLocalAccounts));
+              localStorage.setItem('sikeu_coa_v3', JSON.stringify(zeroedLocalAccounts));
+              localStorage.setItem('sikeu_accounts_v3', JSON.stringify(zeroedLocalAccounts));
+              localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(zeroedLocalContacts));
+              localStorage.setItem('sikeu_contacts_v3', JSON.stringify(zeroedLocalContacts));
+              return;
+            }
           }
 
           // A. Accounts Smart Sync (Protects User's Entered Initial Balances)
@@ -782,6 +797,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             setAccounts(prevLocal => {
               const localHasBalances = prevLocal.some(a => (Number(a.debetAwal) || 0) > 0 || (Number(a.kreditAwal) || 0) > 0);
               const cloudHasBalances = cloudAccounts.some(a => (Number(a.debetAwal) || 0) > 0 || (Number(a.kreditAwal) || 0) > 0);
+
+              if (cloudLastResetAt > localResetEpoch) {
+                try { localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(cloudAccounts)); } catch (e) {}
+                return cloudAccounts;
+              }
 
               // CASE 1: Local user has entered initial balances, but cloud has 0 balances!
               // Hanya unggah jika TIDAK ada reset Cloud lebih baru yang membatalkan saldo lokal
@@ -814,7 +834,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           if (Array.isArray(res.data.transactions)) {
             const cloudTx = res.data.transactions;
             setTransactions(prevLocal => {
-              if (prevLocal.length === 0) {
+              if (prevLocal.length === 0 || cloudLastResetAt > localResetEpoch) {
                 try { localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(cloudTx)); } catch (e) {}
                 return cloudTx;
               }
@@ -1396,12 +1416,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const resetWithPin = useCallback(async (
     pin: string,
-    options?: { confirmCode?: string; clearDrive?: boolean; zeroAccounts?: boolean }
+    options?: { confirmCode?: string; clearDrive?: boolean; zeroAccounts?: boolean; onStageChange?: (stage: number) => void }
   ): Promise<{
     success: boolean;
     status?: 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED';
     message: string;
     error?: string;
+    errorCode?: string;
+    remediation?: string;
     deletedTransactionsCount?: number;
     spreadsheetReset?: boolean;
     recoveryProcedure?: string;
@@ -1412,6 +1434,13 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (pin.trim() !== securityPin.trim()) {
       return { success: false, status: 'FAILED', message: 'PIN Otorisasi salah! Akses RESET ditolak.' };
     }
+
+    const notifyStage = (stage: number) => {
+      try { options?.onStageChange?.(stage); } catch {}
+    };
+
+    notifyStage(1);
+    notifyStage(2);
 
     // 1. Verifikasi Data & Buat Cadangan Terverifikasi (Verified Pre-Reset Backup)
     const verifiedBackup = {
@@ -1446,17 +1475,18 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       };
     }
 
-    // 2. Eksekusi reset cloud (Supabase Database & Google Spreadsheet via Serverless Gateway)
+    // 2. Eksekusi reset cloud (Backup Drive -> READ Verify SHA-256 -> RPC -> Spreadsheet A6:K -> VERIFY_EMPTY)
+    notifyStage(3);
     let resetRes: any = null;
     try {
       resetRes = await deleteAllTransactionsFromSupabase({
+        pin: pin.trim(),
         confirmCode: options?.confirmCode || 'RESET-SPECTRA',
         clearSpreadsheet: true,
         clearDrive: options?.clearDrive === true,
         zeroAccounts: options?.zeroAccounts !== false
       });
     } catch (e: any) {
-      // FAIL-CLOSED MUTLAK: Jika pemanggilan backend melempar exception, JANGAN bersihkan state lokal!
       console.error('[AccountingContext] Backend reset exception:', e);
       return {
         success: false,
@@ -1465,24 +1495,31 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       };
     }
 
-    // FAIL-CLOSED MUTLAK: Jika databaseReset gagal, tolak dan pertahankan data lokal
     if (!resetRes || resetRes.databaseReset !== true) {
       return {
         success: false,
         status: 'FAILED',
+        errorCode: resetRes?.errorCode || resetRes?.diagnosticCategory,
+        remediation: resetRes?.remediation,
         message: `Database server menolak reset: ${resetRes?.error || resetRes?.message || 'Respon tidak valid'}. Seluruh data lokal tetap dipertahankan aman tanpa perubahan (Fail-Closed).`
       };
     }
 
+    notifyStage(4);
+    notifyStage(5);
+
     // 3. Database Cloud SUKSES dikosongkan.
-    // Naikkan generasi reset agar sinkronisasi lama tidak menulis ulang data lama
+    const confirmedEpoch = Number(resetRes.serverResetEpoch) || Date.now();
     resetGenerationRef.current += 1;
-    markLocalResetEpoch(Date.now());
-    // Bersihkan state transaksi lokal agar konsisten dengan cloud (mencegah data lama tersinkron ulang ke database)
+    markLocalResetEpoch(confirmedEpoch);
+
+    notifyStage(6);
+
     setTransactions([]);
     localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify([]));
     localStorage.setItem('sikeu_transactions_v3', JSON.stringify([]));
     localStorage.setItem('sikeu_transactions', JSON.stringify([]));
+    localStorage.setItem('sikeu_mock_cleared_v1', 'true');
     localStorage.removeItem(SPECTRA_DELETED_TOMBSTONES_KEY);
 
     // 4. Nol-kan saldo awal akun di state & storage lokal (76 COA tetap dipertahankan)
@@ -1505,7 +1542,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(zeroedContacts));
     localStorage.setItem('sikeu_contacts_v3', JSON.stringify(zeroedContacts));
 
-    // 6. Reset Auto Record sequence counter, recorded receipts, pending drafts, dan IndexedDB media cache
+    // 6. Reset Auto Record sequence counter, recorded receipts, pending drafts, IndexedDB, & fiskal
     await resetAutoRecordState();
     setFiscalState(DEFAULT_FISCAL_STATE);
     localStorage.removeItem(STORAGE_KEYS.FISCAL);
@@ -1514,6 +1551,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     broadcastChange('TRANSACTIONS', []);
     broadcastChange('ACCOUNTS', zeroed);
     broadcastChange('CONTACTS', zeroedContacts);
+    broadcastChange('FISCAL_STATE', DEFAULT_FISCAL_STATE);
     broadcastChange('RESET_FULL', {
       accounts: zeroed,
       transactions: [],
@@ -1521,7 +1559,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       settings
     });
 
-    // 8. Catat jejak audit aktivitas lokal
+    notifyStage(7);
     logActivity('RESET PEMBUKUAN', `Eksekusi reset: databaseReset=${resetRes.databaseReset}, spreadsheetReset=${resetRes.spreadsheetReset}`);
 
     // 9. Evaluasi status parsial vs sukses total
@@ -1544,7 +1582,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       deletedTransactionsCount: resetRes.deletedTransactionsCount !== undefined ? resetRes.deletedTransactionsCount : transactions.length,
       spreadsheetReset: true
     };
-  }, [securityPin, accounts, transactions, contacts, settings, broadcastChange, logActivity]);
+  }, [securityPin, accounts, transactions, contacts, settings, broadcastChange, logActivity, resetDemoData]);
 
   const resetAllTransactions = useCallback(async (
     options?: { clearDrive?: boolean; zeroAccounts?: boolean }

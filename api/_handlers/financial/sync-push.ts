@@ -7,7 +7,7 @@ import {
   computeTransactionFingerprint
 } from '../../_lib/accountingMapper.js';
 import { validateTransactionStrict } from '../../_lib/transactionValidator.js';
-import { validateWriteResetGeneration } from '../../_lib/resetGuard.js';
+import { validateWriteResetGeneration, checkConcurrentResetAfterWrite } from '../../_lib/resetGuard.js';
 
 /**
  * POST /api/financial/sync-push
@@ -271,6 +271,21 @@ export default async function handler(req: any, res: any) {
       return res.status(500).json({
         success: false,
         error: `Operasi sinkronisasi atomik gagal dieksekusi dan di-rollback penuh: ${rpcError.message}`
+      });
+    }
+
+    const postWriteCheck = await checkConcurrentResetAfterWrite(supabase, resetGuard.serverResetEpoch);
+    if (!postWriteCheck.ok) {
+      if (validatedTxRows.length > 0 && !isExplicitUpdate) {
+        try {
+          await supabase.from('transactions').delete().in('id', validatedTxRows.map((r: any) => r.id));
+        } catch {}
+      }
+      return res.status(409).json({
+        success: false,
+        errorCode: 'CONCURRENT_RESET_DETECTED',
+        serverResetEpoch: postWriteCheck.latestResetEpoch,
+        error: 'Reset Sistem berjalan bersamaan dengan sinkronisasi ini. Data sinkronisasi dibatalkan demi mencegah kebangkitan data lama.'
       });
     }
 
