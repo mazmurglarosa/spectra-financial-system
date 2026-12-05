@@ -20,7 +20,12 @@ import {
   Scan,
   Layers,
   Landmark,
-  FileCheck2
+  FileCheck2,
+  Package,
+  Calculator,
+  Briefcase,
+  Truck,
+  Receipt
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useSystemHealth } from '../../hooks/useSystemHealth';
@@ -48,6 +53,12 @@ export type ActiveTab =
   | 'psak-report'
   | 'fiscal-reconciliation'
   | 'fiscal-reports'
+  | 'procurement-overview'
+  | 'procurement-inventory'
+  | 'procurement-tracking'
+  | 'procurement-billing'
+  | 'tax-intelligence'
+  | 'landed-cost'
   | 'settings'
   | 'admin-panel'
   | 'authority-panel'
@@ -312,6 +323,65 @@ export const Sidebar: React.FC<SidebarProps> = ({
               PASCA KOREKSI
             </span>
             {activeTab === 'fiscal-reports' && <ChevronRight className="w-3.5 h-3.5 ml-1 text-white/90" />}
+          </div>
+
+          {/* Satu Kelompok Menu: Procurement & Inventory (6 Submenu Sesuai Persetujuan) */}
+          <div className="px-3 pt-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            Procurement &amp; Inventory
+          </div>
+
+          <div
+            onClick={() => setActiveTab('procurement-overview')}
+            className={`nav-item ${activeTab === 'procurement-overview' ? 'active' : ''}`}
+          >
+            <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === 'procurement-overview' ? 'text-white' : 'text-indigo-600'}`} />
+            <span className="font-medium text-xs">Overview</span>
+            {activeTab === 'procurement-overview' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+          </div>
+
+          <div
+            onClick={() => setActiveTab('procurement-inventory')}
+            className={`nav-item ${activeTab === 'procurement-inventory' ? 'active' : ''}`}
+          >
+            <Package className={`w-4 h-4 shrink-0 ${activeTab === 'procurement-inventory' ? 'text-white' : 'text-indigo-600'}`} />
+            <span className="font-medium text-xs">Pengadaan Barang</span>
+            {activeTab === 'procurement-inventory' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+          </div>
+
+          <div
+            onClick={() => setActiveTab('procurement-tracking')}
+            className={`nav-item ${activeTab === 'procurement-tracking' ? 'active' : ''}`}
+          >
+            <Truck className={`w-4 h-4 shrink-0 ${activeTab === 'procurement-tracking' ? 'text-white' : 'text-sky-600'}`} />
+            <span className="font-medium text-xs">Tracking &amp; Gudang</span>
+            {activeTab === 'procurement-tracking' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+          </div>
+
+          <div
+            onClick={() => setActiveTab('procurement-billing')}
+            className={`nav-item ${activeTab === 'procurement-billing' ? 'active' : ''}`}
+          >
+            <Receipt className={`w-4 h-4 shrink-0 ${activeTab === 'procurement-billing' ? 'text-white' : 'text-emerald-600'}`} />
+            <span className="font-medium text-xs">Penagihan &amp; Serah Terima</span>
+            {activeTab === 'procurement-billing' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+          </div>
+
+          <div
+            onClick={() => setActiveTab('tax-intelligence')}
+            className={`nav-item ${activeTab === 'tax-intelligence' ? 'active' : ''}`}
+          >
+            <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === 'tax-intelligence' ? 'text-white' : 'text-sky-600'}`} />
+            <span className="font-medium text-xs">Tax Intelligence</span>
+            {activeTab === 'tax-intelligence' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
+          </div>
+
+          <div
+            onClick={() => setActiveTab('landed-cost')}
+            className={`nav-item ${activeTab === 'landed-cost' ? 'active' : ''}`}
+          >
+            <Calculator className={`w-4 h-4 shrink-0 ${activeTab === 'landed-cost' ? 'text-white' : 'text-amber-600'}`} />
+            <span className="font-medium text-xs">Kalkulator Harga &amp; Pajak</span>
+            {activeTab === 'landed-cost' && <ChevronRight className="w-3.5 h-3.5 ml-auto text-white/90" />}
           </div>
 
           {/* Akses Khusus Otoritas & Administrator */}

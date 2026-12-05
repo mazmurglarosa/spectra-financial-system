@@ -285,7 +285,7 @@ async function sanitizeSettingsForSupabase(s: CompanySettings): Promise<CompanyS
 
   if (isBase64DataUri(sanitized.loginBgImage)) {
     try {
-      const res = await uploadHeavyFileToDrive(sanitized.loginBgImage!, `login_bg_${Date.now()}.jpg`, 'image/jpeg');
+      const res = await uploadHeavyFileToDrive(sanitized.loginBgImage!, `login_bg_${Date.now()}.jpg`, 'image/jpeg', { folderKey: 'web_data' });
       if (res.success && res.directUrl) {
         sanitized.loginBgImage = res.directUrl;
       }
@@ -296,7 +296,7 @@ async function sanitizeSettingsForSupabase(s: CompanySettings): Promise<CompanyS
 
   if (isBase64DataUri(sanitized.bootingBgImage)) {
     try {
-      const res = await uploadHeavyFileToDrive(sanitized.bootingBgImage!, `booting_bg_${Date.now()}.jpg`, 'image/jpeg');
+      const res = await uploadHeavyFileToDrive(sanitized.bootingBgImage!, `booting_bg_${Date.now()}.jpg`, 'image/jpeg', { folderKey: 'web_data' });
       if (res.success && res.directUrl) {
         sanitized.bootingBgImage = res.directUrl;
       }
@@ -307,7 +307,7 @@ async function sanitizeSettingsForSupabase(s: CompanySettings): Promise<CompanyS
 
   if (isBase64DataUri(sanitized.dashboardHeaderBgImage)) {
     try {
-      const res = await uploadHeavyFileToDrive(sanitized.dashboardHeaderBgImage!, `header_bg_${Date.now()}.jpg`, 'image/jpeg');
+      const res = await uploadHeavyFileToDrive(sanitized.dashboardHeaderBgImage!, `header_bg_${Date.now()}.jpg`, 'image/jpeg', { folderKey: 'web_data' });
       if (res.success && res.directUrl) {
         sanitized.dashboardHeaderBgImage = res.directUrl;
       }
@@ -318,7 +318,7 @@ async function sanitizeSettingsForSupabase(s: CompanySettings): Promise<CompanyS
 
   if (isBase64DataUri(sanitized.loginLogoUrl)) {
     try {
-      const res = await uploadHeavyFileToDrive(sanitized.loginLogoUrl!, `logo_${Date.now()}.png`, 'image/png');
+      const res = await uploadHeavyFileToDrive(sanitized.loginLogoUrl!, `logo_${Date.now()}.png`, 'image/png', { folderKey: 'web_data' });
       if (res.success && res.directUrl) {
         sanitized.loginLogoUrl = res.directUrl;
       }

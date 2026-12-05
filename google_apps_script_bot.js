@@ -23,9 +23,9 @@
  * Kolom K (11): POS
  * 
  * PEMISAHAN FOLDER GOOGLE DRIVE:
- * 1. Folder "data_web" (1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn):
+ * 1. Folder "data_web" (15m86GD9JeL3TY1j9UMTQIufSzg3GdepH):
  *    KHUSUS untuk aset web, foto background, logo perusahaan, settings.
- * 2. Folder "Data Hasil Transaksi" (1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9):
+ * 2. Folder "Data Hasil Transaksi" (1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P):
  *    KHUSUS untuk seluruh berkas fisik bukti transaksi (BT/...) dari Auto Record.
  * =========================================================================================
  */
@@ -36,8 +36,8 @@ var CONFIG = {
   START_ROW: 6,                                                         // Baris pertama pengisian data (A6 s.d. K6)
   START_COL: 1,                                                         // Kolom A (Kolom ke-1)
   TOTAL_COLS: 11,                                                       // Kolom A s.d. K (11 kolom)
-  TRANSACTIONS_FOLDER_ID: '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9',         // Folder Data Hasil Transaksi
-  WEB_DATA_FOLDER_ID: '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn',              // Folder data_web (khusus web assets)
+  TRANSACTIONS_FOLDER_ID: '1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P',         // Folder Data Hasil Transaksi
+  WEB_DATA_FOLDER_ID: '15m86GD9JeL3TY1j9UMTQIufSzg3GdepH',              // Folder data_web (khusus web assets)
   BACKUP_FOLDER_NAME: 'SPECTRA_SYSTEM_BACKUPS'                          // Folder Khusus Snapshot Backup JSON
 };
 
@@ -701,21 +701,21 @@ function isiContohTransaksiResmi() {
       no: 1, tanggal: 26, bulan: 10, tahun: 2026,
       namaTransaksi: 'Baut Ukuran 12', hargaSatuan: 10000, kuantitas: 10, hargaTotal: 100000,
       nomorBerkas: 'BT/0001/26X26',
-      linkBerkas: 'https://drive.google.com/drive/folders/1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9?usp=sharing',
+      linkBerkas: 'https://drive.google.com/drive/folders/1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P?usp=sharing',
       pos: 'A'
     },
     {
       no: 1, tanggal: 26, bulan: 10, tahun: 2026,
       namaTransaksi: 'Baut Ukuran 15', hargaSatuan: 15000, kuantitas: 20, hargaTotal: 300000,
       nomorBerkas: 'BT/0001/26X26',
-      linkBerkas: 'https://drive.google.com/drive/folders/1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9?usp=sharing',
+      linkBerkas: 'https://drive.google.com/drive/folders/1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P?usp=sharing',
       pos: 'A'
     },
     {
       no: 1, tanggal: 26, bulan: 10, tahun: 2026,
       namaTransaksi: 'Pajak Pembelian PB1 (10%)', hargaSatuan: null, kuantitas: null, hargaTotal: 40000,
       nomorBerkas: 'BT/0001/26X26',
-      linkBerkas: 'https://drive.google.com/drive/folders/1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9?usp=sharing',
+      linkBerkas: 'https://drive.google.com/drive/folders/1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P?usp=sharing',
       pos: 'A'
     }
   ];

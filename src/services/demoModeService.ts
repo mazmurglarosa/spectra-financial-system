@@ -249,6 +249,9 @@ export function clearDemoWorkspaceData(): {
     localStorage.setItem(DEMO_STORAGE_KEYS.DOC_SEQ, '0');
     localStorage.removeItem(DEMO_STORAGE_KEYS.RECEIPTS);
     localStorage.removeItem(DEMO_STORAGE_KEYS.PENDING_DRAFT);
+    localStorage.removeItem('spectra_demo_procurement_workspace_v1');
+    localStorage.removeItem('spectra_demo_landed_cost_scenarios_v1');
+    localStorage.removeItem('spectra_demo_tax_engine_state_v1');
   }
 
   return { accounts, transactions, contacts, settings, logs };

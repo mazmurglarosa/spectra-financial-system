@@ -216,6 +216,15 @@ async function run() {
   };
   setMockSupabaseClient(mockSb);
 
+  // Empty SPECTRA_RESET_PIN -> fail-closed 503 RESET_PIN_NOT_CONFIGURED (never accept arbitrary PIN)
+  const savedPin = process.env.SPECTRA_RESET_PIN;
+  delete process.env.SPECTRA_RESET_PIN;
+  const missingPinRes = createMockRes();
+  await resetHandler({ method: 'POST', headers: baseHeaders, body: { confirmCode: 'RESET-SPECTRA', pin: '1234' } }, missingPinRes);
+  assert.strictEqual(missingPinRes.statusCode, 503);
+  assert.strictEqual(missingPinRes.body.errorCode, 'RESET_PIN_NOT_CONFIGURED');
+  process.env.SPECTRA_RESET_PIN = savedPin;
+
   // Wrong PIN -> 403 INVALID_RESET_PIN
   const wrongPinRes = createMockRes();
   await resetHandler({ method: 'POST', headers: baseHeaders, body: { confirmCode: 'RESET-SPECTRA', pin: '0000' } }, wrongPinRes);

@@ -81,8 +81,8 @@ export async function optimizeReceiptImage(
   dataUri: string,
   options: { maxDimension?: number; targetMaxBytes?: number; quality?: number } = {}
 ): Promise<string> {
-  // Jika PDF, jangan sentuh
-  if (isPdfDataUri(dataUri)) return dataUri;
+  // Jika PDF atau lingkungan non-browser, jangan jalankan Canvas DOM
+  if (isPdfDataUri(dataUri) || typeof Image === 'undefined' || typeof document === 'undefined') return dataUri;
 
   const maxDimension = options.maxDimension || 2048;
   const targetMaxBytes = options.targetMaxBytes || 2 * 1024 * 1024; // 2 MB target (sangat aman dari batas Vercel 4.5MB)

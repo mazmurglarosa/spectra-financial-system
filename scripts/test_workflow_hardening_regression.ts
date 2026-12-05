@@ -11,8 +11,8 @@
  *    - Sequences scan both transactions and recorded receipts.
  *    - Commit sequence respects Math.max and does not backtrack.
  * 3. Drive Folder Routing:
- *    - Transactions folder ID is '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9'.
- *    - Web assets folder ID is '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn'.
+ *    - Transactions folder ID is '1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P'.
+ *    - Web assets folder ID is '15m86GD9JeL3TY1j9UMTQIufSzg3GdepH'.
  * 4. Idempotency & Duplicate Prevention:
  *    - Double posting rejection logic for identical reference numbers.
  */
@@ -128,7 +128,7 @@ runTest('Server fails-closed if staging supabase is paired with production domai
 runTest('Transactions Drive Folder ID matches company policy', () => {
   assert.strictEqual(
     SPECTRA_TRANSACTIONS_DRIVE_FOLDER_ID,
-    '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9',
+    '1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P',
     'Official transaction documents must route to dedicated transaction folder'
   );
 });
@@ -136,7 +136,7 @@ runTest('Transactions Drive Folder ID matches company policy', () => {
 runTest('Web Assets Drive Folder ID is segregated from transactions', () => {
   assert.strictEqual(
     SPECTRA_WEB_DRIVE_FOLDER_ID,
-    '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn',
+    '15m86GD9JeL3TY1j9UMTQIufSzg3GdepH',
     'Web assets must route to web folder'
   );
   assert.notStrictEqual(

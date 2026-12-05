@@ -1,5 +1,6 @@
+import crypto from "crypto";
 import { verifySessionToken, parseCookies } from "./_lib/auth.js";
-import { checkRateLimitCentralized, getClientIp } from "./_lib/rateLimit.js";
+import { checkRateLimitCentralized } from "./_lib/rateLimit.js";
 import { getSupabaseServerClient } from "./_lib/supabaseServer.js";
 import { handleCorsAndSecurity } from "./_lib/routerHelper.js";
 import {
@@ -13,6 +14,56 @@ import {
 // Batas ukuran payload: 10MB (base64 string max ~13.5MB chars)
 const MAX_BASE64_LENGTH = 10 * 1024 * 1024 * 1.37;
 const GROQ_TIMEOUT_MS = 15000;
+const MODELS_CACHE_TTL_MS = 15 * 60 * 1000;
+const QUOTA_REACHED_USER_MSG =
+  'Kuota AI sementara mencapai batas. Anda tetap dapat melanjutkan menggunakan OCR Lokal atau Input Manual.';
+
+let cachedDiscoveredVisionModels: string[] = [];
+let modelsCacheExpiresAt = 0;
+
+export function resetGroqModelDiscoveryCacheForTest(): void {
+  cachedDiscoveredVisionModels = [];
+  modelsCacheExpiresAt = 0;
+}
+
+export function getGroqQuotaConfig() {
+  const rpm = Math.max(1, parseInt(process.env.GROQ_RPM_LIMIT || '10', 10) || 10);
+  const rpd = Math.max(1, parseInt(process.env.GROQ_RPD_LIMIT || '100', 10) || 100);
+  return { rpm, rpd };
+}
+
+export function parseRetryAfterSeconds(rawValue: string | null | undefined, fallbackSeconds = 60): number {
+  if (!rawValue) return fallbackSeconds;
+  const trimmed = String(rawValue).trim();
+  const numeric = Number(trimmed);
+  if (Number.isFinite(numeric) && numeric > 0) {
+    return Math.ceil(numeric);
+  }
+  const durationMatch = trimmed.match(/(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i);
+  if (durationMatch && (durationMatch[1] || durationMatch[2] || durationMatch[3])) {
+    const h = Number(durationMatch[1] || 0) * 3600;
+    const m = Number(durationMatch[2] || 0) * 60;
+    const s = Number(durationMatch[3] || 0);
+    const total = Math.ceil(h + m + s);
+    if (total > 0) return total;
+  }
+  return fallbackSeconds;
+}
+
+function extractGroqRateHeaders(headers: any) {
+  if (!headers || typeof headers.get !== 'function') return null;
+  const remainingRequests = headers.get('x-ratelimit-remaining-requests');
+  const limitRequests = headers.get('x-ratelimit-limit-requests');
+  const resetRequests = headers.get('x-ratelimit-reset-requests');
+  const retryAfter = headers.get('retry-after');
+  if (!remainingRequests && !limitRequests && !resetRequests && !retryAfter) return null;
+  return {
+    remainingRequests: remainingRequests ? Number(remainingRequests) : null,
+    limitRequests: limitRequests ? Number(limitRequests) : null,
+    resetRequests: resetRequests || null,
+    retryAfter: retryAfter || null
+  };
+}
 
 /**
  * Validasi magic bytes & format gambar (JPEG, PNG, WEBP)
@@ -88,8 +139,9 @@ export default async function handler(req: any, res: any) {
   }
 
   // 2. Verifikasi Status Pengguna di Database (Wajib 'active')
+  let supabase: any = null;
   try {
-    const supabase = getSupabaseServerClient();
+    supabase = getSupabaseServerClient();
     const { data: users, error: dbError } = await supabase
       .from('system_users')
       .select('id, status, session_version')
@@ -119,21 +171,9 @@ export default async function handler(req: any, res: any) {
         error: 'Layanan verifikasi akun basis data tidak dapat dijangkau. Permintaan ditolak demi keamanan.'
       });
     }
-    // Jika di development lokal dan Supabase sementara belum aktif, lanjut verifikasi HMAC
   }
 
-  // 3. Rate Limiting Terpusat Per Pengguna (Maksimal 10 request per menit per user)
-  const supabase = getSupabaseServerClient();
-  const rateLimitKey = `scan_${session.sub}`;
-  const rateLimit = await checkRateLimitCentralized(rateLimitKey, 10, 60 * 1000, supabase);
-  if (!rateLimit.allowed) {
-    return res.status(429).json({
-      success: false,
-      error: 'Batas frekuensi pemindaian tercapai (maks 10 struk/menit). Harap tunggu beberapa detik sebelum memindai kembali.'
-    });
-  }
-
-  // 4. Validasi Payload & Gambar
+  // 3. Validasi Payload & Gambar lebih dulu sebelum memakai kuota rate limit Groq!
   const body = req.body || {};
   const rawImage = String(body.image || '').trim();
   const posCode = String(body.posCode || 'A').trim();
@@ -155,25 +195,23 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  // 5. Cek Ketersediaan Kredensial Groq API Key
+  // 4. Cek Ketersediaan Kredensial Groq API Key
   const groqApiKey = process.env.GROQ_API_KEY;
   if (!groqApiKey) {
     return res.status(500).json({
       success: false,
       errorCode: 'GROQ_API_KEY_MISSING',
-      error: 'Konfigurasi GROQ_API_KEY belum tersedia di environment server Vercel. Sistem dapat beralih ke OCR Offline Tesseract.js.'
+      fallbackSuggested: 'tesseract_ocr',
+      error: 'Konfigurasi GROQ_API_KEY belum tersedia di environment server Vercel. Sistem beralih ke OCR Lokal atau Input Manual.'
     });
   }
 
-  // Model Vision Candidates dengan Fallback Otomatis & Konfigurasi Fleksibel
-  // Catatan: Model deprecated llama-3.2-11b-vision-preview & llama-3.2-90b-vision-preview telah DIHAPUS PERMANEN (dihentikan Groq per 14 April 2025).
+  // 5. Resolusi Model Vision Hemat Kuota (Hapus panggilan GET /models berulang tiap scan)
   const envConfiguredModels = process.env.GROQ_VISION_MODELS
     ? process.env.GROQ_VISION_MODELS.split(',').map(m => m.trim()).filter(Boolean)
     : [];
-
   const singleEnvModel = process.env.GROQ_VISION_MODEL?.trim();
-
-  // Model Vision didukung dokumentasi resmi Groq saat ini
+  const hasExplicitEnvModel = envConfiguredModels.length > 0 || Boolean(singleEnvModel);
   const defaultVisionCandidates = ['qwen/qwen3.8-27b'];
 
   let candidateModels = Array.from(new Set([
@@ -182,49 +220,96 @@ export default async function handler(req: any, res: any) {
     ...defaultVisionCandidates
   ])).filter(Boolean);
 
-  // Verifikasi Ketersediaan Model Vision via endpoint resmi /openai/v1/models di server-side
-  try {
-    const modelCheckController = new AbortController();
-    const modelCheckTimeout = setTimeout(() => modelCheckController.abort(), 4000);
-    const modelsResp = await fetch('https://api.groq.com/openai/v1/models', {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${groqApiKey}`,
-        'Content-Type': 'application/json'
-      },
-      signal: modelCheckController.signal
-    });
-    clearTimeout(modelCheckTimeout);
-
-    if (modelsResp.ok) {
-      const modelsData: any = await modelsResp.json();
-      const availableModels: string[] = Array.isArray(modelsData.data)
-        ? modelsData.data.map((m: any) => String(m.id || '').trim()).filter(Boolean)
-        : [];
-
-      if (availableModels.length > 0) {
-        // Filter: Model vision yang didukung (BUKAN model text-only seperti llama-3.3-70b-versatile atau mixtral)
-        const activeVisionModels = availableModels.filter(id => {
-          const lower = id.toLowerCase();
-          // Cek apakah model adalah vision-capable dan bukan text-only
-          const isTextOnly = lower.includes('versatile') || lower.includes('distill') || lower.includes('instruct') && !lower.includes('vision') && !lower.includes('vl');
-          const isVision = lower.includes('vision') || lower.includes('qwen') || lower.includes('vl') || lower.includes('multimodal');
-          return isVision && !isTextOnly;
+  if (!hasExplicitEnvModel) {
+    if (Date.now() < modelsCacheExpiresAt && cachedDiscoveredVisionModels.length > 0) {
+      candidateModels = cachedDiscoveredVisionModels;
+    } else {
+      try {
+        const modelCheckController = new AbortController();
+        const modelCheckTimeout = setTimeout(() => modelCheckController.abort(), 3500);
+        const modelsResp = await fetch('https://api.groq.com/openai/v1/models', {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${groqApiKey}`,
+            'Content-Type': 'application/json'
+          },
+          signal: modelCheckController.signal
         });
+        clearTimeout(modelCheckTimeout);
 
-        // Jika model kandidat yang kita inginkan aktif di akun pengguna, prioritaskan
-        const verifiedCandidates = candidateModels.filter(m => availableModels.includes(m));
-        if (verifiedCandidates.length > 0) {
-          candidateModels = verifiedCandidates;
-        } else if (activeVisionModels.length > 0) {
-          // Gunakan vision model aktif pertama yang tersedia di akun
-          candidateModels = activeVisionModels;
+        if (modelsResp.ok) {
+          const modelsData: any = await modelsResp.json();
+          const availableModels: string[] = Array.isArray(modelsData.data)
+            ? modelsData.data.map((m: any) => String(m.id || '').trim()).filter(Boolean)
+            : [];
+
+          if (availableModels.length > 0) {
+            const activeVisionModels = availableModels.filter(id => {
+              const lower = id.toLowerCase();
+              const isTextOnly = lower.includes('versatile') || lower.includes('distill') || (lower.includes('instruct') && !lower.includes('vision') && !lower.includes('vl'));
+              const isVision = lower.includes('vision') || lower.includes('qwen') || lower.includes('vl') || lower.includes('multimodal');
+              return isVision && !isTextOnly;
+            });
+
+            const verifiedCandidates = candidateModels.filter(m => availableModels.includes(m));
+            if (verifiedCandidates.length > 0) {
+              candidateModels = verifiedCandidates;
+            } else if (activeVisionModels.length > 0) {
+              candidateModels = activeVisionModels;
+            }
+            cachedDiscoveredVisionModels = candidateModels;
+            modelsCacheExpiresAt = Date.now() + MODELS_CACHE_TTL_MS;
+          }
         }
+      } catch (checkErr: any) {
+        console.warn('[Groq Model Discovery Warning]: Menggunakan model default tanpa /models:', checkErr?.message);
       }
     }
-  } catch (checkErr: any) {
-    // Jika pengecekan model timeout/gagal, tetap lanjutkan dengan kandidat terkonfigurasi
-    console.warn('[Groq Model Discovery Warning]: Menggunakan daftar model fallback statis:', checkErr?.message);
+  }
+
+  // 6. Rate-Limit Guard Free Tier Terpusat (Bedakan Per-User, Per-Model RPM & Harian RPD)
+  const { rpm: configuredRpm, rpd: configuredRpd } = getGroqQuotaConfig();
+  const primaryModel = candidateModels[0] || 'qwen/qwen3.8-27b';
+  const modelKey = primaryModel.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const orgKeyHash = crypto.createHash('sha256').update(groqApiKey).digest('hex').slice(0, 8);
+  const utcDay = new Date().toISOString().slice(0, 10);
+  const nowDate = new Date();
+  const msUntilUtcMidnight =
+    Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate() + 1) - nowDate.getTime();
+
+  const [userRpm, modelRpm, modelRpd] = await Promise.all([
+    checkRateLimitCentralized(`scan_usr_${session.sub}`, configuredRpm, 60 * 1000, supabase),
+    checkRateLimitCentralized(`groq_rpm_${modelKey}_${orgKeyHash}`, configuredRpm, 60 * 1000, supabase),
+    checkRateLimitCentralized(`groq_rpd_${modelKey}_${orgKeyHash}_${utcDay}`, configuredRpd, Math.max(60_000, msUntilUtcMidnight), supabase)
+  ]);
+
+  if (!modelRpd.allowed && !modelRpd.isRpcFailure) {
+    const retrySec = Math.max(60, Math.ceil((modelRpd.resetAt - Date.now()) / 1000));
+    res.setHeader('Retry-After', String(retrySec));
+    return res.status(429).json({
+      success: false,
+      errorCode: 'GROQ_RPD_LIMIT',
+      quotaScope: 'rpd',
+      retryAfterSec: retrySec,
+      fallbackSuggested: 'tesseract_ocr',
+      configuredLimits: { rpm: configuredRpm, rpd: configuredRpd },
+      error: QUOTA_REACHED_USER_MSG
+    });
+  }
+
+  if ((!modelRpm.allowed && !modelRpm.isRpcFailure) || (!userRpm.allowed && !userRpm.isRpcFailure)) {
+    const blocking = (!modelRpm.allowed && !modelRpm.isRpcFailure) ? modelRpm : userRpm;
+    const retrySec = Math.max(5, Math.ceil((blocking.resetAt - Date.now()) / 1000));
+    res.setHeader('Retry-After', String(retrySec));
+    return res.status(429).json({
+      success: false,
+      errorCode: 'GROQ_RPM_LIMIT',
+      quotaScope: 'rpm',
+      retryAfterSec: retrySec,
+      fallbackSuggested: 'tesseract_ocr',
+      configuredLimits: { rpm: configuredRpm, rpd: configuredRpd },
+      error: QUOTA_REACHED_USER_MSG
+    });
   }
 
   const dataUri = `data:${mime};base64,${cleanBase64}`;
@@ -298,10 +383,11 @@ WAJIB MENGEMBALIKAN HANYA JSON DENGAN STRUKTUR BERIKUT:
   const userPrompt = `Analisis berkas transaksi berikut (Konteks POS: ${posCode}, Catatan User: ${userDescription || '-'}).
 Ekstrak semua baris item barang/jasa beserta subtotal, pajak, diskon, dan grand total secara presisi dan kembalikan dalam format JSON.`;
 
-  // 7. Panggil Groq Vision API dengan Fallback Antar Model dan Timeout 15s
+  // 7. Panggil Groq Vision API (Maks 1 request per nota normal; tanpa retry berulang saat 429/timeout)
   let lastError: { errorCode: string; message: string; status?: number } | null = null;
   let parsed: any = null;
   let usedModel = candidateModels[0] || 'qwen/qwen3.8-27b';
+  let observedGroqHeaders: ReturnType<typeof extractGroqRateHeaders> = null;
 
   for (const modelToTry of candidateModels) {
     usedModel = modelToTry;
@@ -338,32 +424,44 @@ Ekstrak semua baris item barang/jasa beserta subtotal, pajak, diskon, dan grand 
       });
 
       clearTimeout(timeoutTimer);
+      observedGroqHeaders = extractGroqRateHeaders(groqResponse.headers);
 
       if (!groqResponse.ok) {
         const errText = await groqResponse.text();
-        console.warn(`[Groq API Model ${modelToTry} Error]:`, groqResponse.status, errText);
+        console.warn(`[Groq API Model ${modelToTry} Error]:`, groqResponse.status, errText.slice(0, 200));
 
         if (groqResponse.status === 401) {
           return res.status(500).json({
             success: false,
             errorCode: 'GROQ_AUTH_ERROR',
-            error: 'Autentikasi ke Groq Vision API gagal. Kunci GROQ_API_KEY tidak valid.'
+            fallbackSuggested: 'tesseract_ocr',
+            error: 'Autentikasi ke Groq Vision API gagal. Sistem tetap dapat menggunakan OCR Lokal atau Input Manual.'
           });
         }
 
         if (groqResponse.status === 429) {
+          const retryAfterSec = parseRetryAfterSeconds(
+            observedGroqHeaders?.retryAfter || observedGroqHeaders?.resetRequests,
+            60
+          );
+          const isDaily = errText.toLowerCase().includes('per day') || errText.toLowerCase().includes('rpd');
+          res.setHeader('Retry-After', String(retryAfterSec));
           return res.status(429).json({
             success: false,
-            errorCode: 'GROQ_RATE_LIMIT',
-            error: 'Groq API sedang melayani beban puncak (rate limited). Silakan coba lagi beberapa saat atau beralih ke OCR Offline.'
+            errorCode: isDaily ? 'GROQ_RPD_LIMIT' : 'GROQ_RATE_LIMIT',
+            quotaScope: isDaily ? 'rpd' : 'rpm',
+            retryAfterSec,
+            fallbackSuggested: 'tesseract_ocr',
+            observedHeaders: observedGroqHeaders,
+            error: QUOTA_REACHED_USER_MSG
           });
         }
 
-        if (groqResponse.status === 404 || groqResponse.status === 503) {
+        if (groqResponse.status === 404) {
           lastError = {
             errorCode: 'GROQ_MODEL_UNAVAILABLE',
             status: groqResponse.status,
-            message: `Model ${modelToTry} tidak tersedia (${groqResponse.status}): ${errText.slice(0, 120)}`
+            message: `Model ${modelToTry} tidak tersedia (404).`
           };
           continue;
         }
@@ -371,9 +469,9 @@ Ekstrak semua baris item barang/jasa beserta subtotal, pajak, diskon, dan grand 
         lastError = {
           errorCode: 'GROQ_SERVER_ERROR',
           status: groqResponse.status,
-          message: `Groq mengembalikan status ${groqResponse.status}: ${errText.slice(0, 120)}`
+          message: `Groq mengembalikan status ${groqResponse.status}.`
         };
-        continue;
+        break;
       }
 
       const completion: any = await groqResponse.json();
@@ -381,14 +479,14 @@ Ekstrak semua baris item barang/jasa beserta subtotal, pajak, diskon, dan grand 
 
       try {
         parsed = JSON.parse(contentText);
-        break; // Berhasil mendapatkan dan mem-parse JSON
+        break;
       } catch (parseErr) {
-        console.error('[Groq JSON Parse Error]: Raw content was:', contentText);
+        console.error('[Groq JSON Parse Error]');
         lastError = {
           errorCode: 'GROQ_INVALID_JSON',
           message: `Output dari model ${modelToTry} bukan format JSON akuntansi yang valid.`
         };
-        continue;
+        break;
       }
     } catch (fetchErr: any) {
       clearTimeout(timeoutTimer);
@@ -404,14 +502,17 @@ Ekstrak semua baris item barang/jasa beserta subtotal, pajak, diskon, dan grand 
         };
       }
       console.warn(`[Groq Fetch Error with ${modelToTry}]:`, fetchErr.message);
+      break;
     }
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return res.status(502).json({
+    const statusOut = lastError?.errorCode === 'GROQ_TIMEOUT' ? 504 : 502;
+    return res.status(statusOut).json({
       success: false,
       errorCode: lastError?.errorCode || 'GROQ_ALL_MODELS_FAILED',
-      error: `Layanan Groq Vision API tidak dapat menyelesaikan pemindaian (${lastError?.message || 'semua model kandidat gagal'}). Sistem dapat beralih ke OCR Offline Tesseract.js.`
+      fallbackSuggested: 'tesseract_ocr',
+      error: `${QUOTA_REACHED_USER_MSG} (${lastError?.message || 'Groq Vision sementara tidak merespons'})`
     });
   }
 
@@ -567,6 +668,7 @@ Ekstrak semua baris item barang/jasa beserta subtotal, pajak, diskon, dan grand 
   return res.status(200).json({
     success: true,
     usedModel,
+    observedHeaders: observedGroqHeaders,
     data: {
       ...extractionResult,
       usedModel

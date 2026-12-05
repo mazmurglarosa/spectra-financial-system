@@ -59,6 +59,7 @@ import {
   analyzeAndSuggestJournal, 
   autoCreateMissingCoaAccount, 
   ensureSuggestedJournalWithAutoCreatedAccounts,
+  buildManualFallbackResult,
   saveRecordedReceipt,
   getRecordedReceipts,
   deleteRecordedReceipt,
@@ -88,7 +89,7 @@ interface AutoRecordViewProps {
 }
 
 export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) => {
-  const { accounts, transactions, addAccount, addTransaction, deleteTransaction, settings, logActivity, resetAllTransactions } = useAccounting();
+  const { accounts, transactions, currentUser, addAccount, addTransaction, deleteTransaction, settings, logActivity, resetAllTransactions } = useAccounting();
 
   // 1. Master Data & Upload States (CLEAN & NON-HARDCODED)
   const [posRules, setPosRules] = useState<PosRule[]>(getPosRules);
@@ -140,7 +141,8 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
   const [driveViewUrl, setDriveViewUrl] = useState<string>('');
   const [driveUploadStatus, setDriveUploadStatus] = useState<'IDLE' | 'UPLOADED' | 'SIMULATED' | 'FAILED'>('IDLE');
   const [spreadsheetRows, setSpreadsheetRows] = useState<SpreadsheetRowData[]>([]);
-  const [activeSourceEngine, setActiveSourceEngine] = useState<'groq_vision' | 'tesseract_ocr' | 'smart_parser' | null>(null);
+  const [activeSourceEngine, setActiveSourceEngine] = useState<'groq_vision' | 'tesseract_ocr' | 'manual_input' | 'smart_parser' | null>(null);
+  const [quotaFallbackNotice, setQuotaFallbackNotice] = useState<string>('');
   const [hasUnconfirmedFee, setHasUnconfirmedFee] = useState<boolean>(false);
   const [unconfirmedFeeNote, setUnconfirmedFeeNote] = useState<string>('');
   const [bankTransferDetails, setBankTransferDetails] = useState<BankTransferDetails | null>(null);
@@ -637,6 +639,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
     setExtractStep('1/4: Pra-pemrosesan Visual & Validasi Berkas...');
     await new Promise(r => setTimeout(r, 400));
 
+    setQuotaFallbackNotice('');
     try {
       setExtractStep('2/4: Memproses dengan Multimodal Vision AI / OCR...');
 
@@ -656,14 +659,15 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
           sourceEngine: 'smart_parser'
         };
       } else {
-        // REAL EXTRACTION MENGGUNAKAN FILE ASLI YANG DIUNGGAH!
+        // REAL EXTRACTION MENGGUNAKAN FILE ASLI YANG DIUNGGAH (Dengan cache checksum terisolasi user)
         extractionResult = await extractTransactionFromFile({
           fileDataUri: receiptImage,
           fileName: receiptFileName,
           posCode: selectedPosCode,
           userDescription: keterangan,
           accounts,
-          onProgress: (stepText) => setExtractStep(stepText)
+          onProgress: (stepText) => setExtractStep(stepText),
+          userScope: currentUser?.id || 'guest'
         });
       }
 
@@ -677,9 +681,12 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
       setUnconfirmedFeeNote(extractionResult.unconfirmedFeeNote || '');
       setBankTransferDetails(extractionResult.bankTransferDetails || null);
       setActiveSourceEngine(extractionResult.sourceEngine);
+      if (extractionResult.fallbackNotice) {
+        setQuotaFallbackNotice(extractionResult.fallbackNotice);
+      }
       if (extractionResult.sourceEngine === 'groq_vision') {
         setGroqStatus('verified');
-      } else if (extractionResult.sourceEngine === 'tesseract_ocr') {
+      } else if (extractionResult.sourceEngine === 'tesseract_ocr' || extractionResult.sourceEngine === 'manual_input') {
         setGroqStatus('error');
       }
 
@@ -698,6 +705,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
               documentCode: nomorBerkas,
               title: `Bukti Transaksi - ${keterangan || nomorBerkas}`,
               uploadedBy: 'Auto Record Engine',
+              folderKey: 'transactions',
               folderId: SPECTRA_TRANSACTIONS_DRIVE_FOLDER_ID
             }
           );
@@ -1447,8 +1455,8 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                 </div>
               </div>
 
-              {/* Tombol Eksekusi Pipeline AI */}
-              <div className="pt-2">
+              {/* Tombol Eksekusi Pipeline AI & Opsi Input Manual */}
+              <div className="pt-2 space-y-2">
                 <button
                   type="button"
                   disabled={isExtracting}
@@ -1467,6 +1475,28 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  disabled={isExtracting}
+                  onClick={() => {
+                    const manual = buildManualFallbackResult(keterangan);
+                    const verif = runTwoWayDeterministicVerification(manual.extractedItems, 0);
+                    setExtractedItems(verif.verifiedItems);
+                    setGrandTotal(verif.grandTotal);
+                    setCalculatedTotal(verif.calculatedSum);
+                    setMathDiscrepancy(false);
+                    setDiscrepancyMessage(manual.discrepancyMessage || '');
+                    setActiveSourceEngine('manual_input');
+                    setQuotaFallbackNotice('');
+                    setSpreadsheetRows(buildSpreadsheetRows(seqNumber, nomorBerkas, googleDriveLink, selectedPosCode, verif.verifiedItems));
+                    setJournalLines(ensureSuggestedJournalWithAutoCreatedAccounts(verif.verifiedItems, selectedPosCode, accounts, keterangan));
+                    setCurrentStage('tahap2');
+                  }}
+                  className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  <span>Lanjut Input Manual (Tanpa Kuota AI)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 
@@ -1873,6 +1903,16 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
             </div>
           )}
 
+          {quotaFallbackNotice && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2.5 shadow-xs">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-bold">Mode Cadangan Hemat Kuota Aktif</div>
+                <div>{quotaFallbackNotice}</div>
+              </div>
+            </div>
+          )}
+
           {/* Bagian 4.1: Tabel Koreksi Hasil Ekstraksi */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 md:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1893,12 +1933,15 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                       : activeSourceEngine === 'tesseract_ocr'
                       ? 'bg-amber-50 text-amber-800 border-amber-300'
+                      : activeSourceEngine === 'manual_input'
+                      ? 'bg-slate-100 text-slate-800 border-slate-300'
                       : 'bg-blue-50 text-blue-800 border-blue-300'
                   }`}>
                     <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                     <span>
-                      {activeSourceEngine === 'groq_vision' ? 'Groq Vision — AI OCR' :
-                       activeSourceEngine === 'tesseract_ocr' ? 'Offline OCR (Tesseract.js)' : 'Smart Rule Parser'}
+                      {activeSourceEngine === 'groq_vision' ? 'Groq Vision' :
+                       activeSourceEngine === 'tesseract_ocr' ? 'OCR Lokal (Tesseract.js)' :
+                       activeSourceEngine === 'manual_input' ? 'Input Manual' : 'Smart Rule Parser'}
                     </span>
                   </span>
                 )}

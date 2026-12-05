@@ -15,13 +15,13 @@
 import { isExternalSyncDisabledOnPreview, getExternalSyncStatus } from './externalSyncGuard';
 import { isDemoModeActive } from './demoModeService';
 
-// FOLDER 1: WEB ASSETS & SYSTEM SETTINGS ONLY (data_web)
-export const SPECTRA_WEB_DRIVE_FOLDER_ID = '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn';
-export const SPECTRA_WEB_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn?usp=sharing';
+// FOLDER 1: WEB ASSETS & SYSTEM SETTINGS ONLY (data_web - NEW GMAIL ACCOUNT)
+export const SPECTRA_WEB_DRIVE_FOLDER_ID = '15m86GD9JeL3TY1j9UMTQIufSzg3GdepH';
+export const SPECTRA_WEB_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/15m86GD9JeL3TY1j9UMTQIufSzg3GdepH?usp=sharing';
 
-// FOLDER 2: DATA HASIL TRANSAKSI RESMI (AUTO RECORD TRANSACTIONS)
-export const SPECTRA_TRANSACTIONS_DRIVE_FOLDER_ID = '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9';
-export const SPECTRA_TRANSACTIONS_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9?usp=sharing';
+// FOLDER 2: DATA HASIL TRANSAKSI RESMI (AUTO RECORD TRANSACTIONS - NEW GMAIL ACCOUNT)
+export const SPECTRA_TRANSACTIONS_DRIVE_FOLDER_ID = '1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P';
+export const SPECTRA_TRANSACTIONS_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P?usp=sharing';
 
 // Default alias untuk aset web (backward compatibility)
 export const SPECTRA_DRIVE_FOLDER_ID = SPECTRA_WEB_DRIVE_FOLDER_ID;
@@ -73,6 +73,7 @@ export async function uploadHeavyFileToDrive(
     title?: string;
     uploadedBy?: string;
     folderId?: string;
+    folderKey?: 'transactions' | 'web_data';
   }
 ): Promise<DriveUploadResponse> {
   // 0. ISOLASI MODE DEMO KLIEN
@@ -111,10 +112,16 @@ export async function uploadHeavyFileToDrive(
       ? base64OrDataUri.split(',')[1]
       : base64OrDataUri;
 
-    const targetFolderId = options?.folderId || SPECTRA_DRIVE_FOLDER_ID;
+    const resolvedFolderKey =
+      options?.folderKey ||
+      (options?.folderId === SPECTRA_TRANSACTIONS_DRIVE_FOLDER_ID ? 'transactions' : 'web_data');
+    const targetFolderId =
+      options?.folderId ||
+      (resolvedFolderKey === 'transactions' ? SPECTRA_TRANSACTIONS_DRIVE_FOLDER_ID : (SPECTRA_WEB_DRIVE_FOLDER_ID || undefined));
 
     const payload = {
-      folderId: targetFolderId,
+      folderKey: resolvedFolderKey,
+      ...(targetFolderId ? { folderId: targetFolderId } : {}),
       fileName: fileName,
       mimeType: mimeType,
       base64: cleanBase64,

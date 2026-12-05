@@ -194,6 +194,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
               <img 
                 src={loginLogo && !loginLogo.includes('_white') ? loginLogo : './assets/NBE_white.png'} 
                 alt="Logo Perusahaan" 
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (!target.src.endsWith('/assets/NBE_white.png')) target.src = './assets/NBE_white.png';
+                }}
                 style={{ height: `${Math.max(48, Math.min(84, logoHeight + 16))}px`, width: 'auto' }}
                 className="max-w-[220px] object-contain drop-shadow-md" 
               />
@@ -250,6 +254,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
           <img 
             src={bgImage} 
             alt="Corporate Facility" 
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (target.src !== PRESET_BACKGROUNDS[0].url) target.src = PRESET_BACKGROUNDS[0].url;
+            }}
             style={{
               objectPosition: `${bgPosX}% ${bgPosY}%`,
               transform: `scale(${bgZoom / 100})`,
@@ -267,6 +275,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
           <img 
             src={loginLogo} 
             alt="Logo Perusahaan" 
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.src.endsWith('/assets/NBE_white.png')) target.src = './assets/NBE_white.png';
+            }}
             style={{ height: `${logoHeight}px`, width: 'auto' }}
             className="max-w-[240px] object-contain drop-shadow" 
           />

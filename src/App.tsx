@@ -4,6 +4,7 @@ import { Sidebar, ActiveTab } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { AuthGate } from './components/layout/AuthGate';
+import { ModuleErrorBoundary } from './components/common/ModuleErrorBoundary';
 import { isDemoModeActive } from './services/demoModeService';
 
 // Eager critical entry view + Modals
@@ -27,6 +28,12 @@ const FiscalReconciliationView = lazy(() => import('./views/FiscalReconciliation
 const FiscalOfficialReportView = lazy(() => import('./views/FiscalOfficialReportView').then(m => ({ default: m.FiscalOfficialReportView })));
 const AutoRecordView = lazy(() => import('./views/AutoRecordView').then(m => ({ default: m.AutoRecordView })));
 const AutoJournalView = lazy(() => import('./views/AutoJournalView').then(m => ({ default: m.AutoJournalView })));
+const ProcurementOverviewView = lazy(() => import('./views/ProcurementOverviewView').then(m => ({ default: m.ProcurementOverviewView })));
+const ProcurementInventoryView = lazy(() => import('./views/ProcurementInventoryView').then(m => ({ default: m.ProcurementInventoryView })));
+const ProcurementTrackingView = lazy(() => import('./views/ProcurementTrackingView').then(m => ({ default: m.ProcurementTrackingView })));
+const ProcurementBillingView = lazy(() => import('./views/ProcurementBillingView').then(m => ({ default: m.ProcurementBillingView })));
+const TaxIntelligenceView = lazy(() => import('./views/TaxIntelligenceView').then(m => ({ default: m.TaxIntelligenceView })));
+const LandedCostView = lazy(() => import('./views/LandedCostView').then(m => ({ default: m.LandedCostView })));
 
 const MainContent: React.FC = () => {
   const { currentUser, isDemoMode } = useAccounting();
@@ -142,6 +149,60 @@ const MainContent: React.FC = () => {
         return <FiscalReconciliationView setActiveTab={setActiveTab} />;
       case 'fiscal-reports':
         return <FiscalOfficialReportView setActiveTab={setActiveTab} />;
+      case 'procurement-overview':
+        return (
+          <ModuleErrorBoundary
+            moduleName="Procurement & Inventory Overview"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <ProcurementOverviewView setActiveTab={setActiveTab} />
+          </ModuleErrorBoundary>
+        );
+      case 'procurement-inventory':
+        return (
+          <ModuleErrorBoundary
+            moduleName="Pengadaan Barang"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <ProcurementInventoryView setActiveTab={setActiveTab} />
+          </ModuleErrorBoundary>
+        );
+      case 'procurement-tracking':
+        return (
+          <ModuleErrorBoundary
+            moduleName="Tracking & Gudang"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <ProcurementTrackingView />
+          </ModuleErrorBoundary>
+        );
+      case 'procurement-billing':
+        return (
+          <ModuleErrorBoundary
+            moduleName="Penagihan & Serah Terima"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <ProcurementBillingView setActiveTab={setActiveTab} />
+          </ModuleErrorBoundary>
+        );
+      case 'tax-intelligence':
+        return (
+          <ModuleErrorBoundary
+            moduleName="Automated Tax Intelligence"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <TaxIntelligenceView setActiveTab={setActiveTab} />
+          </ModuleErrorBoundary>
+        );
+      case 'landed-cost':
+        return (
+          <ModuleErrorBoundary
+            moduleName="Kalkulator Harga & Pajak"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <LandedCostView setActiveTab={setActiveTab} />
+          </ModuleErrorBoundary>
+        );
       case 'settings':
         return <SettingsView />;
       case 'admin-panel':

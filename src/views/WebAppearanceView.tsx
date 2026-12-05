@@ -223,12 +223,12 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
       // 1. Compress image to clean HD
       const compressed = await compressImage(file, 1920, 1080, 0.85);
       
-      // 2. Offload heavy binary to Google Drive Bot (Folder: 1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn)
+      // 2. Offload heavy binary to Google Drive Bot (data_web)
       const offloadRes = await uploadHeavyFileToDrive(
         compressed,
         `login_bg_${Date.now()}.jpg`,
         'image/jpeg',
-        { title: 'Background Login SPECTRA', uploadedBy: 'Administrator' }
+        { title: 'Background Login SPECTRA', uploadedBy: 'Administrator', folderKey: 'web_data' }
       );
 
       const targetUrl = (offloadRes.success && offloadRes.directUrl) ? offloadRes.directUrl : compressed;
@@ -278,7 +278,7 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
         compressed,
         `booting_bg_${Date.now()}.jpg`,
         'image/jpeg',
-        { title: 'Background Booting 5 Detik', uploadedBy: 'Administrator' }
+        { title: 'Background Booting 5 Detik', uploadedBy: 'Administrator', folderKey: 'web_data' }
       );
 
       const targetUrl = (offloadRes.success && offloadRes.directUrl) ? offloadRes.directUrl : compressed;
@@ -329,7 +329,7 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
         compressed,
         `logo_spectra_${Date.now()}.png`,
         'image/png',
-        { title: 'Logo Perusahaan SPECTRA', uploadedBy: 'Administrator' }
+        { title: 'Logo Perusahaan SPECTRA', uploadedBy: 'Administrator', folderKey: 'web_data' }
       );
 
       const targetUrl = (offloadRes.success && offloadRes.directUrl) ? offloadRes.directUrl : compressed;
@@ -376,7 +376,7 @@ export const WebAppearanceView: React.FC<WebAppearanceViewProps> = ({ embedded =
         compressed,
         `header_bg_${Date.now()}.jpg`,
         'image/jpeg',
-        { title: 'Background Header Dashboard', uploadedBy: 'Administrator' }
+        { title: 'Background Header Dashboard', uploadedBy: 'Administrator', folderKey: 'web_data' }
       );
 
       const targetUrl = (offloadRes.success && offloadRes.directUrl) ? offloadRes.directUrl : compressed;

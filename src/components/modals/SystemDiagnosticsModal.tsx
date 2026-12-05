@@ -19,6 +19,7 @@ import {
   FolderOpen
 } from 'lucide-react';
 import { SystemHealthState } from '../../hooks/useSystemHealth';
+import { SPECTRA_WEB_DRIVE_FOLDER_URL } from '../../services/googleDriveBot';
 
 interface SystemDiagnosticsModalProps {
   isOpen: boolean;
@@ -337,7 +338,7 @@ export const SystemDiagnosticsModal: React.FC<SystemDiagnosticsModalProps> = ({
                       TERHUBUNG
                     </span>
                     <a
-                      href="https://drive.google.com/drive/folders/1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn?usp=sharing"
+                      href={SPECTRA_WEB_DRIVE_FOLDER_URL}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1 shadow-xs"

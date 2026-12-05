@@ -1,16 +1,30 @@
+import crypto from 'crypto';
 import { authenticateFinancialRequest } from '../../_lib/financialAuth.js';
 import { checkRateLimitCentralized, getClientIp } from '../../_lib/rateLimit.js';
+import {
+  postSpectraBotAction,
+  validateSpectraWebhookUrl,
+  FORBIDDEN_IMS_DEPLOYMENT_ID
+} from '../../_lib/appsScriptBot.js';
 import { detectServerEnvironment } from './spreadsheet-sync.js';
 
-// Production Google Drive Webhook Deployment IDs / Folder IDs (Blacklist pada Preview / Staging)
-const KNOWN_PRODUCTION_DRIVE_DEPLOYMENT_IDS = new Set([
-  'AKfycbweEADkAMfpyBXO4j1dBqPTACdrjkR5Pke90h9YxNRGchvA25xP_6JKXHl8e5LPd6bT'
-]);
+const DEFAULT_PRODUCTION_TRANSACTIONS_FOLDER_ID = '1k4Rg2nKcsaFGyx80IxdNDHvGGsKMBc5P';
+const DEFAULT_PRODUCTION_WEB_DATA_FOLDER_ID = '15m86GD9JeL3TY1j9UMTQIufSzg3GdepH';
 
-const KNOWN_PRODUCTION_FOLDER_IDS = new Set([
-  '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn',
-  '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9'
-]);
+// Production Folder IDs (diblokir di Staging/Preview agar data uji tidak masuk Production)
+function getBlockedProductionFolderIds(): Set<string> {
+  const blocked = new Set<string>([
+    DEFAULT_PRODUCTION_TRANSACTIONS_FOLDER_ID,
+    DEFAULT_PRODUCTION_WEB_DATA_FOLDER_ID,
+    '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn',
+    '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9'
+  ]);
+  const envTx = (process.env.SPECTRA_TRANSACTIONS_FOLDER_ID_PRODUCTION || '').trim();
+  const envWeb = (process.env.SPECTRA_WEB_DATA_FOLDER_ID_PRODUCTION || '').trim();
+  if (envTx) blocked.add(envTx);
+  if (envWeb) blocked.add(envWeb);
+  return blocked;
+}
 
 // Allowlisted MIME Types
 const ALLOWED_MIME_TYPES = new Set([
@@ -25,6 +39,7 @@ export interface DriveUploadBackendPayload {
   mimeType: string;
   base64: string;
   folderId?: string;
+  folderKey?: 'transactions' | 'web_data';
   documentCode?: string;
   title?: string;
   uploadedBy?: string;
@@ -71,7 +86,7 @@ export default async function handler(req: any, res: any) {
 
   // 3. Validasi Body & Payload
   const body = req.body || {};
-  const { fileName, mimeType, base64, folderId, documentCode, title, uploadedBy } = body;
+  const { fileName, mimeType, base64, folderId, folderKey, documentCode, title, uploadedBy } = body;
 
   if (!fileName || typeof fileName !== 'string' || fileName.trim().length === 0) {
     return res.status(400).json({ success: false, error: 'Parameter fileName wajib berupa string valid.' });
@@ -121,31 +136,70 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  // 4. Deteksi Isolasi Lingkungan Server
-  const envInfo = detectServerEnvironment(req);
+  // 4. Deteksi Isolasi Lingkungan Server & Konfigurasi Bot Terautentikasi
+  const envInfo = detectServerEnvironment(req, (supabase as any)?.supabaseUrl);
 
-  let targetWebhookUrl: string | undefined;
-  let targetFolderId: string | undefined;
+  const prodTransactionsFolderId = (
+    process.env.SPECTRA_TRANSACTIONS_FOLDER_ID_PRODUCTION ||
+    DEFAULT_PRODUCTION_TRANSACTIONS_FOLDER_ID
+  ).trim();
+  const prodWebFolderId = (
+    process.env.SPECTRA_WEB_DATA_FOLDER_ID_PRODUCTION ||
+    DEFAULT_PRODUCTION_WEB_DATA_FOLDER_ID
+  ).trim();
+  const normalizedFolderKey: 'transactions' | 'web_data' =
+    folderKey === 'web_data' || folderKey === 'data_web' || (prodWebFolderId && folderId === prodWebFolderId)
+      ? 'web_data'
+      : 'transactions';
+
+  let targetWebhookUrl = '';
+  let targetBotSecret = '';
+  let targetFolderId = '';
 
   if (envInfo.isProduction) {
-    // Mode Produksi Resmi
-    targetWebhookUrl = process.env.GDRIVE_WEBHOOK_URL_PRODUCTION || process.env.GDRIVE_WEBHOOK_URL;
-    targetFolderId = folderId || '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9';
+    targetWebhookUrl = (
+      process.env.GDRIVE_WEBHOOK_URL_PRODUCTION ||
+      process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL_PRODUCTION ||
+      process.env.GDRIVE_WEBHOOK_URL ||
+      ''
+    ).trim();
+    targetBotSecret = (
+      process.env.SPECTRA_BOT_SECRET_PRODUCTION ||
+      process.env.SPECTRA_BOT_SECRET ||
+      ''
+    ).trim();
 
-    if (!targetWebhookUrl) {
-      console.error('[DRIVE PROD CONFIG MISSING] GDRIVE_WEBHOOK_URL belum disetel di server production.');
-      return res.status(503).json({
+    if (normalizedFolderKey === 'web_data') {
+      targetFolderId = (folderId && folderId !== '1W0rIE3dXHVm6JwB9glV0yWB80QcEUywn' ? String(folderId).trim() : '') || prodWebFolderId;
+    } else {
+      targetFolderId =
+        (folderId && folderId !== '1W4Z0NCD_UhCbopryM4li2V0LgqDe_oE9' ? String(folderId).trim() : '') ||
+        prodTransactionsFolderId;
+    }
+
+    const urlValidation = validateSpectraWebhookUrl(targetWebhookUrl, targetBotSecret, envInfo.environmentName);
+    if (urlValidation) {
+      return res.status(urlValidation.httpStatus === 500 ? 503 : urlValidation.httpStatus).json({
         success: false,
-        error: 'Konfigurasi Google Drive Production belum diatur pada environment server.'
+        category: urlValidation.category,
+        error: urlValidation.message,
+        remediation: urlValidation.remediation
       });
     }
   } else {
-    // Mode Non-Produksi (Preview, Staging, Localhost, Test)
-    targetWebhookUrl = process.env.GDRIVE_WEBHOOK_URL_STAGING;
-    targetFolderId = process.env.GDRIVE_FOLDER_ID_STAGING || 'staging-isolated-folder';
+    targetWebhookUrl = (
+      process.env.GDRIVE_WEBHOOK_URL_STAGING ||
+      process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL_STAGING ||
+      ''
+    ).trim();
+    targetBotSecret = (
+      process.env.SPECTRA_BOT_SECRET_STAGING ||
+      process.env.SPECTRA_BOT_SECRET ||
+      ''
+    ).trim();
+    targetFolderId = (process.env.GDRIVE_FOLDER_ID_STAGING || 'staging-isolated-folder').trim();
 
-    // Periksa jika ada upaya mengarahkan ke deployment/folder Production dari lingkungan Preview/Staging
-    if (folderId && KNOWN_PRODUCTION_FOLDER_IDS.has(folderId)) {
+    if (folderId && getBlockedProductionFolderIds().has(String(folderId).trim())) {
       console.warn(`[SECURITY BLOCKED] Percobaan akses folder Drive Production (${folderId}) dari lingkungan ${envInfo.environmentName}.`);
       return res.status(403).json({
         success: false,
@@ -153,19 +207,21 @@ export default async function handler(req: any, res: any) {
       });
     }
 
+    const prodWebhookUrls = [
+      (process.env.GDRIVE_WEBHOOK_URL_PRODUCTION || '').trim(),
+      (process.env.SPECTRA_SPREADSHEET_WEBHOOK_URL_PRODUCTION || '').trim()
+    ].filter(Boolean);
+
     if (targetWebhookUrl) {
-      for (const prodId of KNOWN_PRODUCTION_DRIVE_DEPLOYMENT_IDS) {
-        if (targetWebhookUrl.includes(prodId)) {
-          return res.status(403).json({
-            success: false,
-            error: `Konfigurasi webhook Google Drive pada lingkungan ${envInfo.environmentName} mengarah ke deployment produksi.`
-          });
-        }
+      if (targetWebhookUrl.includes(FORBIDDEN_IMS_DEPLOYMENT_ID) || prodWebhookUrls.includes(targetWebhookUrl)) {
+        return res.status(403).json({
+          success: false,
+          error: `Konfigurasi webhook Google Drive pada lingkungan ${envInfo.environmentName} mengarah ke deployment produksi / IMS yang dilindungi.`
+        });
       }
     }
 
-    // Jika webhook staging belum disetel, terapkan isolasi aman (Mock Mode) dengan status eksplisit SIMULATED
-    if (!targetWebhookUrl) {
+    if (!targetWebhookUrl || !targetBotSecret) {
       return res.status(200).json({
         success: true,
         status: 'SIMULATED',
@@ -179,67 +235,61 @@ export default async function handler(req: any, res: any) {
     }
   }
 
-  // 5. Eksekusi Pengunggahan Server-to-Server
-  try {
-    const payload = {
-      folderId: targetFolderId,
+  // 5. Eksekusi Pengunggahan Server-to-Server Terautentikasi (UPLOAD_FILE + Secret + Nonce + Timestamp + SHA-256)
+  const binaryBuffer = Buffer.from(cleanBase64, 'base64');
+  const payloadSha256 = crypto.createHash('sha256').update(binaryBuffer).digest('hex').toLowerCase();
+
+  const uploadResult = await postSpectraBotAction(
+    targetWebhookUrl,
+    targetBotSecret,
+    'UPLOAD_FILE',
+    {
+      folderKey: normalizedFolderKey,
+      ...(targetFolderId ? { folderId: targetFolderId } : {}),
       fileName: cleanFileName,
-      mimeType: mimeType.toLowerCase(),
+      mimeType: normalizedMime,
       base64: cleanBase64,
+      sha256: payloadSha256,
       documentCode: (documentCode || 'SPECTRA-STORAGE').toString().slice(0, 50),
       title: (title || cleanFileName).toString().slice(0, 100),
       uploadedBy: (uploadedBy || dbUser.fullName || dbUser.username || 'SPECTRA Bot').toString().slice(0, 100)
-    };
+    },
+    28000
+  );
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 28000);
-
-    const response = await fetch(targetWebhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-      redirect: 'follow'
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      const errText = await response.text();
-      return res.status(502).json({
-        success: false,
-        error: `Google Apps Script Bot mengembalikan status ${response.status}: ${errText.slice(0, 150)}`
-      });
-    }
-
-    const result: any = await response.json();
-    if (result.status === 'success' || result.success) {
-      const fileId = result.fileId;
-      return res.status(200).json({
-        success: true,
-        fileId: fileId,
-        directUrl: `https://lh3.googleusercontent.com/d/${fileId}`,
-        viewUrl: result.viewUrl || `https://drive.google.com/file/d/${fileId}/view`,
-        fileName: result.fileName || cleanFileName,
-        message: result.message || 'Berkas berhasil dialihkan & tersimpan di Google Drive!'
-      });
-    } else {
-      return res.status(400).json({
-        success: false,
-        error: result.message || 'Bot Google Drive gagal memproses unggahan.'
-      });
-    }
-  } catch (err: any) {
-    if (err.name === 'AbortError') {
-      return res.status(504).json({
-        success: false,
-        error: 'Permintaan unggah ke Google Drive melampaui batas waktu (timeout 28 detik).'
-      });
-    }
-    return res.status(502).json({
+  if (!uploadResult.ok) {
+    return res.status(uploadResult.httpStatus === 401 ? 401 : uploadResult.httpStatus || 502).json({
       success: false,
-      error: `Gagal menghubungi Bot Google Drive: ${err?.message || err}`
+      category: uploadResult.category,
+      error: uploadResult.message,
+      remediation: uploadResult.remediation
     });
   }
+
+  const botData = uploadResult.data || {};
+  const fileId = typeof botData.fileId === 'string' ? botData.fileId.trim() : '';
+  if (!fileId) {
+    return res.status(502).json({
+      success: false,
+      error: 'Bot Google Drive berhasil merespons tetapi tidak mengembalikan fileId yang valid.'
+    });
+  }
+
+  if (botData.sha256 && String(botData.sha256).trim().toLowerCase() !== payloadSha256) {
+    return res.status(502).json({
+      success: false,
+      error: 'Checksum SHA-256 berkas pada Google Drive tidak cocok dengan data yang diunggah.'
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    fileId,
+    sha256: payloadSha256,
+    folderKey: normalizedFolderKey,
+    directUrl: `https://lh3.googleusercontent.com/d/${fileId}`,
+    viewUrl: botData.viewUrl || `https://drive.google.com/file/d/${fileId}/view`,
+    fileName: botData.fileName || cleanFileName,
+    message: botData.message || 'Berkas berhasil dialihkan & tersimpan di Google Drive!'
+  });
 }

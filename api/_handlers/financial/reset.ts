@@ -161,7 +161,18 @@ export default async function handler(req: any, res: any) {
   }
 
   const serverResetPin = (process.env.SPECTRA_RESET_PIN || process.env.ADMIN_RESET_PIN || '').trim();
-  if (serverResetPin && !timingSafeTextEqual(submittedPin, serverResetPin)) {
+  if (!serverResetPin) {
+    return res.status(503).json({
+      success: false,
+      status: 'FAILED',
+      errorCode: 'RESET_PIN_NOT_CONFIGURED',
+      error:
+        'Konfigurasi PIN Reset backend (SPECTRA_RESET_PIN) belum disetel pada server. Operasi reset diblokir demi keamanan data (Fail-Closed).',
+      remediation:
+        'Setel environment variable SPECTRA_RESET_PIN pada Vercel Project Settings -> Environment Variables (Production).'
+    });
+  }
+  if (!timingSafeTextEqual(submittedPin, serverResetPin)) {
     return res.status(403).json({
       success: false,
       status: 'REJECTED',

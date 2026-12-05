@@ -103,13 +103,16 @@ export const AutoJournalView: React.FC<AutoJournalViewProps> = ({ setActiveTab }
       setItems(draft.extractedItems || []);
       setGrandTotal(draft.grandTotal || 0);
 
-      const sug = ensureSuggestedJournalWithAutoCreatedAccounts(
-        draft.extractedItems || [],
-        draft.posCode || 'A',
-        accounts,
-        draft.keterangan || '',
-        addAccount
-      );
+      const sug =
+        Array.isArray(draft.presetJournalLines) && draft.presetJournalLines.length > 0
+          ? draft.presetJournalLines
+          : ensureSuggestedJournalWithAutoCreatedAccounts(
+              draft.extractedItems || [],
+              draft.posCode || 'A',
+              accounts,
+              draft.keterangan || '',
+              addAccount
+            );
       setJournalLines(sug);
       setActiveSubTab('generator');
       clearPendingJournalDraft();

@@ -9,6 +9,7 @@ import spreadsheetSyncHandler from './_handlers/financial/spreadsheet-sync.js';
 import driveUploadHandler from './_handlers/financial/drive-upload.js';
 import resetHandler from './_handlers/financial/reset.js';
 import restoreHandler from './_handlers/financial/restore.js';
+import procurementHandler from './_handlers/financial/procurement.js';
 import { resolveSubpath, handleCorsAndSecurity } from './_lib/routerHelper.js';
 
 interface RouteDefinition {
@@ -27,7 +28,8 @@ const FINANCIAL_ROUTES: Record<string, RouteDefinition> = {
   'spreadsheet-sync': { methods: ['POST', 'OPTIONS'], handler: spreadsheetSyncHandler },
   'drive-upload': { methods: ['POST', 'OPTIONS'], handler: driveUploadHandler },
   'reset': { methods: ['GET', 'POST', 'OPTIONS'], handler: resetHandler },
-  'restore': { methods: ['POST', 'OPTIONS'], handler: restoreHandler }
+  'restore': { methods: ['POST', 'OPTIONS'], handler: restoreHandler },
+  'procurement': { methods: ['GET', 'POST', 'OPTIONS'], handler: procurementHandler }
 };
 
 export default async function handler(req: any, res: any) {

@@ -72,12 +72,17 @@ export interface RealOcrExtractionResult {
   calculatedSum: number;
   mathDiscrepancy: boolean;
   discrepancyMessage?: string;
-  sourceEngine: 'groq_vision' | 'tesseract_ocr' | 'smart_parser';
+  sourceEngine: 'groq_vision' | 'tesseract_ocr' | 'manual_input' | 'smart_parser';
   usedModel?: string;
   rawResponse?: any;
   bankTransferDetails?: BankTransferDetails;
   hasUnconfirmedFee?: boolean;
   unconfirmedFeeNote?: string;
+  fallbackNotice?: string;
+  quotaLimited?: boolean;
+  retryAfterSec?: number;
+  fromCache?: boolean;
+  contentHash?: string;
 }
 
 export interface SpreadsheetRowData {
@@ -335,11 +340,31 @@ export async function resetAutoRecordState(): Promise<void> {
       localStorage.removeItem(SPECTRA_RECORDED_RECEIPTS_KEY);
       localStorage.removeItem(SPECTRA_PENDING_JOURNAL_KEY);
       localStorage.removeItem('spectra_pending_journal_draft');
+      try {
+        const rawProc = localStorage.getItem('spectra_procurement_workspace_v1');
+        if (rawProc) {
+          const parsedProc = JSON.parse(rawProc);
+          const zeroedItems = Array.isArray(parsedProc?.items)
+            ? parsedProc.items.map((it: any) => ({ ...it, stockQty: 0, updatedAt: new Date().toISOString() }))
+            : [];
+          localStorage.setItem(
+            'spectra_procurement_workspace_v1',
+            JSON.stringify({ items: zeroedItems, orders: [], quotationSimulationNote: '' })
+          );
+        }
+      } catch {}
     }
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem(SPECTRA_PENDING_JOURNAL_KEY);
       sessionStorage.removeItem('spectra_pending_journal_draft');
+      const keysToDelete: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(SPECTRA_OCR_CACHE_PREFIX)) keysToDelete.push(k);
+      }
+      keysToDelete.forEach(k => sessionStorage.removeItem(k));
     }
+    clearExtractionCache();
     await clearReceiptImagesIdbAsync();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('spectra:reset-auto-record'));
@@ -590,11 +615,11 @@ export function runTwoWayDeterministicVerification(
 // 5. ATURAN PENYUSUNAN SPREADSHEET (datasheet_bukti_transaksi)
 // =========================================================================
 export const SPREADSHEET_CONFIG = {
-  spreadsheetId: '1fMya8YADudN3benjdxMX5ws-mKXv7MEu4YXlkE1-IKY',
+  spreadsheetId: '10vvpwZC3oAdKJFX9_jm77Kir00M1Y89qohFbcuN_uFQ',
   sheetName: 'main',
   rulesSheetName: 'Aruran format pengisian tabel',
-  publicUrl: 'https://docs.google.com/spreadsheets/d/1fMya8YADudN3benjdxMX5ws-mKXv7MEu4YXlkE1-IKY/edit?usp=sharing',
-  startRow: 4, // Baris 4 ke bawah
+  publicUrl: 'https://docs.google.com/spreadsheets/d/10vvpwZC3oAdKJFX9_jm77Kir00M1Y89qohFbcuN_uFQ/edit?usp=sharing',
+  startRow: 6, // Baris 6 ke bawah (A6:K)
   columns: ['No', 'Tanggal', 'Bulan', 'Tahun', 'Nama Transaksi', 'Harga satuan', 'kuantitas', 'Harga total', 'Nomor Berkas', 'Link Berkas', 'POS']
 };
 
@@ -1866,8 +1891,12 @@ export async function extractTransactionWithOfflineOcr(
 
   let rawOcrText = '';
   try {
-    const { recognize } = await import('tesseract.js');
-    const res = await recognize(imageUri, 'eng+ind', {
+    const tesseractMod: any = await import('tesseract.js');
+    const recognizeFn = tesseractMod.recognize || tesseractMod.default?.recognize;
+    if (typeof recognizeFn !== 'function') {
+      throw new Error('Tesseract recognize() API tidak tersedia di runtime saat ini.');
+    }
+    const res = await recognizeFn(imageUri, 'eng+ind', {
       logger: (m: any) => {
         if (m.status === 'recognizing text' && m.progress) {
           onProgress?.(`OCR lokal sedang membaca dokumen (${Math.round(m.progress * 100)}%)...`);
@@ -1979,6 +2008,7 @@ export async function extractTransactionWithOfflineOcr(
 
   const verif = runTwoWayDeterministicVerification(parsedItems);
   const isIncomplete = verif.grandTotal <= 0 || parsedItems.some(it => !it.totalPrice || it.totalPrice <= 0);
+  const hasAnyOcrText = rawOcrText.trim().length > 0;
 
   return {
     detectedType: 'nota_pembelian',
@@ -1988,14 +2018,111 @@ export async function extractTransactionWithOfflineOcr(
     calculatedSum: verif.calculatedSum,
     mathDiscrepancy: verif.mathDiscrepancy || isIncomplete,
     discrepancyMessage: isIncomplete
-      ? 'OCR Tidak Lengkap: Nominal tidak terbaca dengan yakin. Wajib dilakukan koreksi manual pada Tabel Koreksi Tahap 2 sebelum jurnal dapat diposting.'
-      : verif.discrepancyMessage,
-    sourceEngine: 'smart_parser'
+      ? (hasAnyOcrText
+          ? 'OCR Lokal Tidak Lengkap: Nominal tidak terbaca yakin. Silakan koreksi manual pada Tabel Koreksi Tahap 2 sebelum posting.'
+          : 'OCR Lokal tidak membaca teks jelas. Silakan isi item dan nominal melalui Input Manual pada Tahap 2.')
+      : 'Diekstrak via OCR Lokal (Tesseract.js). Mohon periksa kesesuaian nama item & nominal sebelum posting.',
+    sourceEngine: hasAnyOcrText ? 'tesseract_ocr' : 'manual_input'
+  };
+}
+
+const SPECTRA_OCR_CACHE_PREFIX = 'spectra_ocr_extract_cache_v1_';
+const memoryExtractionCache = new Map<string, RealOcrExtractionResult>();
+
+export function clearExtractionCache(): void {
+  memoryExtractionCache.clear();
+  if (typeof sessionStorage !== 'undefined') {
+    const toRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith(SPECTRA_OCR_CACHE_PREFIX)) toRemove.push(key);
+    }
+    toRemove.forEach(k => sessionStorage.removeItem(k));
+  }
+}
+
+export async function computeExtractionContentHash(imageUri: string, posCode: string, userDescription: string): Promise<string> {
+  const material = `${posCode}|${userDescription.trim().toLowerCase()}|${imageUri.length}|${imageUri}`;
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
+      const encoded = new TextEncoder().encode(material);
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', encoded);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch {}
+  // Fallback deterministik ringan untuk lingkungan tanpa WebCrypto
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < material.length; i++) {
+    h1 ^= material.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193);
+  }
+  return `fnv-${(h1 >>> 0).toString(16)}-${material.length}`;
+}
+
+function readScopedExtractionCache(userScope: string, contentHash: string): RealOcrExtractionResult | null {
+  const scope = (userScope || 'anon').trim() || 'anon';
+  const memKey = `${scope}:${contentHash}`;
+  const memHit = memoryExtractionCache.get(memKey);
+  if (memHit) return memHit;
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem(`${SPECTRA_OCR_CACHE_PREFIX}${scope}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed[contentHash]) {
+          memoryExtractionCache.set(memKey, parsed[contentHash]);
+          return parsed[contentHash];
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function writeScopedExtractionCache(userScope: string, contentHash: string, result: RealOcrExtractionResult): void {
+  const scope = (userScope || 'anon').trim() || 'anon';
+  const memKey = `${scope}:${contentHash}`;
+  memoryExtractionCache.set(memKey, result);
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const storeKey = `${SPECTRA_OCR_CACHE_PREFIX}${scope}`;
+      const existing = JSON.parse(sessionStorage.getItem(storeKey) || '{}') || {};
+      existing[contentHash] = result;
+      const keys = Object.keys(existing);
+      if (keys.length > 10) {
+        delete existing[keys[0]];
+      }
+      sessionStorage.setItem(storeKey, JSON.stringify(existing));
+    } catch {}
+  }
+}
+
+export function buildManualFallbackResult(userDescription: string): RealOcrExtractionResult {
+  const items: ExtractedItem[] = [
+    {
+      id: `it-manual-${Date.now()}`,
+      name: userDescription.trim() || 'Item Transaksi Manual',
+      unitPrice: 0,
+      quantity: 1,
+      unit: 'transaksi',
+      totalPrice: 0,
+      confidence: 100
+    }
+  ];
+  return {
+    detectedType: 'nota_pembelian',
+    sellerOrRecipient: userDescription.trim() || 'Toko / Rekanan',
+    extractedItems: items,
+    declaredGrandTotal: 0,
+    calculatedSum: 0,
+    mathDiscrepancy: true,
+    discrepancyMessage: 'Mode Input Manual aktif: Silakan isi nama item, harga satuan, dan kuantitas langsung pada Tabel Koreksi Tahap 2.',
+    sourceEngine: 'manual_input'
   };
 }
 
 /**
- * Pipeline Ekstraksi Citra Tunggal (Groq Vision -> Offline Tesseract OCR)
+ * Pipeline Ekstraksi Citra Tunggal (Cache Checksum -> Groq Vision -> Offline Tesseract OCR)
  */
 async function extractSingleImageViaPipeline(params: {
   imageUri: string;
@@ -2004,9 +2131,24 @@ async function extractSingleImageViaPipeline(params: {
   accounts: Account[];
   onProgress?: (step: string) => void;
   pageLabel?: string;
+  userScope?: string;
+  forceRescan?: boolean;
 }): Promise<RealOcrExtractionResult> {
-  const { imageUri, posCode, userDescription, accounts, onProgress, pageLabel } = params;
+  const { imageUri, posCode, userDescription, accounts, onProgress, pageLabel, userScope = 'anon', forceRescan = false } = params;
   const prefix = pageLabel ? `[${pageLabel}] ` : '';
+
+  const contentHash = await computeExtractionContentHash(imageUri, posCode, userDescription);
+  if (!forceRescan) {
+    const cached = readScopedExtractionCache(userScope, contentHash);
+    if (cached) {
+      onProgress?.(`2/4: ${prefix}Menggunakan hasil ekstraksi tercache untuk gambar identik (hemat kuota Groq)...`);
+      return { ...cached, fromCache: true, contentHash };
+    }
+  }
+
+  let quotaLimited = false;
+  let retryAfterSec: number | undefined = undefined;
+  let fallbackNotice = '';
 
   // 1. Prioritas 1: Cloud Serverless Groq Vision API (/api/scan-receipt)
   onProgress?.(`2/4: ${prefix}Memproses dengan Groq Vision AI (Serverless Cloud)...`);
@@ -2028,32 +2170,48 @@ async function extractSingleImageViaPipeline(params: {
       const data = await groqRes.json();
       if (data.success && data.data) {
         onProgress?.(`2/4: ${prefix}Berhasil mengekstrak data struk via Groq Vision!`);
-        return {
+        const okRes: RealOcrExtractionResult = {
           ...data.data,
-          sourceEngine: 'groq_vision' as const
+          sourceEngine: 'groq_vision' as const,
+          contentHash
         };
+        writeScopedExtractionCache(userScope, contentHash, okRes);
+        return okRes;
       }
     } else {
       const errJson = await groqRes.json().catch(() => null);
-      const errMsg = errJson?.error || `HTTP ${groqRes.status}`;
-      console.warn(`Groq Vision API gagal (${errMsg}), beralih ke OCR offline lokal...`);
-      onProgress?.(`2/4: ${prefix}Groq Vision (${errMsg}), beralih ke OCR offline lokal...`);
+      const retryHeader = groqRes.headers?.get?.('Retry-After');
+      quotaLimited = groqRes.status === 429;
+      retryAfterSec = retryHeader ? parseInt(retryHeader, 10) : errJson?.retryAfterSec;
+      fallbackNotice = quotaLimited
+        ? 'Kuota AI sementara mencapai batas. Anda tetap dapat melanjutkan menggunakan OCR Lokal atau Input Manual.'
+        : (errJson?.error || 'Layanan AI sementara tidak tersedia. Beralih ke OCR Lokal atau Input Manual.');
+      console.warn(`Groq Vision API gagal (HTTP ${groqRes.status}), beralih ke OCR Lokal.`);
+      onProgress?.(`2/4: ${prefix}${fallbackNotice}`);
     }
   } catch (groqErr: any) {
-    console.warn('Groq Vision backend unreachable/offline, beralih ke OCR offline lokal:', groqErr);
-    onProgress?.(`2/4: ${prefix}Backend Groq offline, beralih ke OCR offline lokal...`);
+    fallbackNotice = 'Layanan AI sementara tidak terjangkau (offline/timeout). Beralih ke OCR Lokal atau Input Manual.';
+    console.warn('Groq Vision backend unreachable/offline, beralih ke OCR Lokal:', groqErr);
+    onProgress?.(`2/4: ${prefix}${fallbackNotice}`);
   }
 
-  // 2. Prioritas 2 (Fallback Offline): Offline OCR Tesseract.js & Smart Parser
-  return extractTransactionWithOfflineOcr(imageUri, posCode, userDescription, accounts, onProgress);
+  // 2. Prioritas 2 (Fallback Offline Lazy-Loaded): Offline OCR Tesseract.js / Input Manual
+  const offlineRes = await extractTransactionWithOfflineOcr(imageUri, posCode, userDescription, accounts, onProgress);
+  return {
+    ...offlineRes,
+    quotaLimited,
+    retryAfterSec,
+    fallbackNotice: fallbackNotice || undefined,
+    contentHash
+  };
 }
 
 /**
  * Orkestrator Ekstraksi Bukti Transaksi Nyata
  * Multi-Provider & Multi-Format Pipeline:
  * - Dukungan PDF (1 s.d. 5 halaman) via konversi cerdas PDF.js ke gambar JPEG beresolusi tinggi
- * - Optimasi & kompresi cerdas gambar struk (JPEG/PNG/WebP/kamera) agar di bawah batas Vercel 4.5MB
- * - Multi-tier AI: Groq Vision -> Offline Tesseract.js
+ * - Cache checksum terisolasi per pengguna untuk mencegah scan berulang pada gambar identik
+ * - Multi-tier AI: Groq Vision -> Offline Tesseract.js -> Input Manual
  */
 export async function extractTransactionFromFile(params: {
   fileDataUri: string;
@@ -2062,8 +2220,10 @@ export async function extractTransactionFromFile(params: {
   userDescription: string;
   accounts: Account[];
   onProgress?: (step: string) => void;
+  userScope?: string;
+  forceRescan?: boolean;
 }): Promise<RealOcrExtractionResult> {
-  const { fileDataUri, fileName, posCode, userDescription, accounts, onProgress } = params;
+  const { fileDataUri, fileName, posCode, userDescription, accounts, onProgress, userScope = 'anon', forceRescan = false } = params;
 
   // =========================================================================
   // KASUS 1: BERKAS MERUPAKAN DOKUMEN PDF
@@ -2097,7 +2257,9 @@ export async function extractTransactionFromFile(params: {
         userDescription,
         accounts,
         onProgress,
-        pageLabel: 'Hal 1/1'
+        pageLabel: 'Hal 1/1',
+        userScope,
+        forceRescan
       });
       return singleRes;
     }
@@ -2125,7 +2287,9 @@ export async function extractTransactionFromFile(params: {
         userDescription,
         accounts,
         onProgress,
-        pageLabel: `Hal ${pageNum}/${pdfRes.pageImages.length}`
+        pageLabel: `Hal ${pageNum}/${pdfRes.pageImages.length}`,
+        userScope,
+        forceRescan
       });
 
       // VALIDASI KEUTUHAN HALAMAN:
@@ -2237,6 +2401,8 @@ export async function extractTransactionFromFile(params: {
     posCode,
     userDescription,
     accounts,
-    onProgress
+    onProgress,
+    userScope,
+    forceRescan
   });
 }
