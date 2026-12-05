@@ -42,10 +42,46 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
   const [engineMsg, setEngineMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
-    setTaxEngine(loadTaxEngineState(isDemoMode, settings));
+    const baseState = loadTaxEngineState(isDemoMode, settings);
+    setTaxEngine(baseState);
     if (!isDemoMode) {
       syncProcurementFromServer(false).then(res => {
-        if (res.serverSynced && Array.isArray(res.taxSyncRuns)) setSyncRuns(res.taxSyncRuns);
+        if (res.serverSynced) {
+          if (Array.isArray(res.taxSyncRuns)) setSyncRuns(res.taxSyncRuns);
+          if (Array.isArray(res.taxReferences) && res.taxReferences.length > 0) {
+            const dbMapped = res.taxReferences.map((r: any) => ({
+              id: r.id,
+              hsCode: r.hs_code,
+              itemCategory: r.description || r.hs_code,
+              allowedScope: (r.import_scheme === 'DOMESTIC_LOCAL' ? 'DOMESTIC' : 'IMPORT') as any,
+              importScheme: r.import_scheme || 'COMMERCIAL_MFN',
+              originCountryScope: r.origin_country || 'ALL',
+              requiresCertificateOfOrigin: String(r.import_scheme || '').includes('FTA'),
+              beaMasukRatePercent: r.bea_masuk_rate === null ? 0 : Number(r.bea_masuk_rate),
+              beaMasukStatus: (r.bea_masuk_rate === null ? 'UNVERIFIED' : r.ref_status === 'VERIFIED_ACTIVE' ? 'TAXABLE' : 'UNVERIFIED') as any,
+              ppnLegalRatePercent: r.ppn_legal_rate === null ? 0 : Number(r.ppn_legal_rate),
+              ppnDppFactor: Number(r.ppn_dpp_factor) || 1,
+              ppnEffectiveRatePercent: computeEffectivePpnPercent(Number(r.ppn_legal_rate) || 0, Number(r.ppn_dpp_factor) || 1),
+              ppnStatus: (r.ppn_legal_rate === null ? 'UNVERIFIED' : r.ref_status === 'VERIFIED_ACTIVE' ? 'TAXABLE' : 'UNVERIFIED') as any,
+              pph22WithApiRatePercent: r.pph22_api_rate === null ? 0 : Number(r.pph22_api_rate),
+              pph22NonApiRatePercent: r.pph22_non_api_rate === null ? 0 : Number(r.pph22_non_api_rate),
+              pph22Status: (r.pph22_api_rate === null ? 'UNVERIFIED' : r.ref_status === 'VERIFIED_ACTIVE' ? 'TAXABLE' : 'UNVERIFIED') as any,
+              ppnbmRatePercent: r.ppnbm_rate === null ? 0 : Number(r.ppnbm_rate),
+              lartasRequirement: r.lartas_note || '',
+              legalBasis: r.legal_basis || '',
+              articleOrAppendix: 'Database Production 013',
+              effectiveFrom: r.effective_from || new Date().toISOString().slice(0, 10),
+              effectiveUntil: r.effective_until || null,
+              referenceStatus: r.ref_status || 'UNVERIFIED',
+              verifiedByApu: r.verified_by_apu || undefined,
+              approvedByCfo: r.approved_by_cfo || undefined,
+              version: Number(r.version) || 1
+            }));
+            const mergedMap = new Map(baseState.references.map(x => [x.id, x]));
+            dbMapped.forEach(m => mergedMap.set(m.id, m));
+            persistEngine({ ...baseState, references: Array.from(mergedMap.values()) });
+          }
+        }
       });
     } else {
       setSyncRuns([]);
@@ -177,6 +213,10 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
       };
     });
     persistEngine({ ...taxEngine, references: nextRefs });
+    const targetRef = nextRefs.find(r => r.id === refId);
+    if (!isDemoMode && targetRef) {
+      void pushProcurementActionToServer('UPSERT_TAX_REFERENCE', { reference: targetRef }, false);
+    }
     setEngineMsg({
       type: 'ok',
       text: step === 'APU' ? 'Tarif diverifikasi oleh ApU; menunggu aktivasi final CFO.' : 'Referensi tarif diaktifkan oleh CFO (proyek historis tetap mengunci snapshot versinya).'

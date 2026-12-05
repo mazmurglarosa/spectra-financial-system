@@ -1493,18 +1493,19 @@ export function buildProcurementEventJournalLines(params: {
 
 export async function syncProcurementFromServer(isDemo = isDemoModeActive()): Promise<{
   workspace: ProcurementWorkspaceState;
+  taxReferences: any[];
   taxSyncRuns: any[];
   serverSynced: boolean;
   error?: string;
 }> {
   const local = loadProcurementWorkspace(isDemo);
   if (isDemo || typeof window === 'undefined') {
-    return { workspace: local, taxSyncRuns: [], serverSynced: false };
+    return { workspace: local, taxReferences: [], taxSyncRuns: [], serverSynced: false };
   }
   try {
     const res = await callFinancialGateway('/api/financial/procurement', { method: 'GET' });
     if (!res?.success) {
-      return { workspace: local, taxSyncRuns: [], serverSynced: false, error: res?.error };
+      return { workspace: local, taxReferences: [], taxSyncRuns: [], serverSynced: false, error: res?.error };
     }
     const merged: ProcurementWorkspaceState = {
       ...local,
@@ -1517,11 +1518,12 @@ export async function syncProcurementFromServer(isDemo = isDemoModeActive()): Pr
     saveProcurementWorkspace(merged, false);
     return {
       workspace: merged,
+      taxReferences: Array.isArray(res.taxReferences) ? res.taxReferences : [],
       taxSyncRuns: Array.isArray(res.taxSyncRuns) ? res.taxSyncRuns : [],
       serverSynced: true
     };
   } catch (err: any) {
-    return { workspace: local, taxSyncRuns: [], serverSynced: false, error: err?.message };
+    return { workspace: local, taxReferences: [], taxSyncRuns: [], serverSynced: false, error: err?.message };
   }
 }
 

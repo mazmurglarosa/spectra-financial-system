@@ -140,6 +140,29 @@ export async function runOfficialTaxSync(params: {
           autoActivationAllowed: false
         };
         status = matchedRegs.length > 0 ? 'SUCCESS_PENDING_APPROVAL' : 'VERIFIED_NO_CHANGE';
+
+        // Simpan kandidat perubahan regulasi ke procurement_tax_references sebagai draft
+        // dengan tarif NULL & ref_status = 'PENDING_CFO_APPROVAL' (wajib tinjauan ApU -> CFO, tidak pernah 0% diam-diam)
+        for (const reg of matchedRegs.slice(0, 5)) {
+          const draftId = `jdih-${reg.number.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`;
+          await params.supabase.from('procurement_tax_references').upsert({
+            id: draftId,
+            hs_code: reg.number,
+            description: reg.summary.slice(0, 220),
+            import_scheme: 'COMMERCIAL_MFN',
+            origin_country: 'ID-REGULATION',
+            bea_masuk_rate: null,
+            ppn_legal_rate: null,
+            ppn_dpp_factor: 1,
+            pph22_api_rate: null,
+            pph22_non_api_rate: null,
+            ppnbm_rate: null,
+            lartas_note: 'Draft hasil pemeriksaan 14-hari JDIH Kemenkeu — Wajib diisi & diverifikasi ApU serta disetujui CFO sebelum berlaku.',
+            legal_basis: `${reg.number} (${KEMENKEU_REGULATION_URL})`,
+            ref_status: 'PENDING_CFO_APPROVAL',
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'id', ignoreDuplicates: true });
+        }
       }
     }
   } catch (err: any) {
