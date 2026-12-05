@@ -15,10 +15,12 @@ import {
   getWarehouseTotalInventory,
   loadProcurementWorkspace,
   ProcurementWorkspaceState,
+  pushProcurementActionToServer,
   receiveWarehouseTransfer,
   saveProcurementWorkspace,
   SHIPMENT_MILESTONES,
   ShipmentMilestoneStatus,
+  syncProcurementFromServer,
   WarehouseOwnershipType
 } from '../services/procurementService';
 import { hasProcurementPermission, resolveBusinessPermissions } from '../services/sopComplianceCatalog';
@@ -32,6 +34,11 @@ export const ProcurementTrackingView: React.FC = () => {
 
   useEffect(() => {
     setWorkspace(loadProcurementWorkspace(isDemoMode));
+    if (!isDemoMode) {
+      syncProcurementFromServer(false).then(res => {
+        if (res.serverSynced) setWorkspace(res.workspace);
+      });
+    }
   }, [isDemoMode]);
 
   const userPerms = useMemo(
@@ -105,6 +112,7 @@ export const ProcurementTrackingView: React.FC = () => {
       createdAt: new Date().toISOString()
     };
     persist({ ...workspace, warehouses: [...workspace.warehouses, newWh] });
+    void pushProcurementActionToServer('MANAGE_WAREHOUSE', { warehouse: newWh }, isDemoMode);
     setWhCode('');
     setWhName('');
     setWhAddress('');
@@ -145,6 +153,19 @@ export const ProcurementTrackingView: React.FC = () => {
         notes: transferNote
       });
       persist(next);
+      const createdTr = next.transfers[0];
+      if (!isDemoMode && createdTr) {
+        void pushProcurementActionToServer('DISPATCH_TRANSFER', {
+          transferId: createdTr.id,
+          transferNo: createdTr.transferNo,
+          fromWarehouseId: createdTr.fromWarehouseId,
+          toWarehouseId: createdTr.toWarehouseId,
+          sku: createdTr.sku,
+          itemName: createdTr.itemName,
+          qty: createdTr.qtyDispatched,
+          notes: createdTr.notes
+        }, false);
+      }
       logActivity('Transfer Stok Dispatch', `${sku} qty ${transferQty} dari ${fromWhId} ke ${toWhId} (In Transit)`);
       setStatusMsg({
         type: 'ok',
@@ -169,6 +190,12 @@ export const ProcurementTrackingView: React.FC = () => {
         actorName: currentUser?.fullName || 'Gudang Tujuan'
       });
       persist(next);
+      if (!isDemoMode) {
+        void pushProcurementActionToServer('RECEIVE_TRANSFER', {
+          transferId,
+          qtyReceived: Number(inputStr)
+        }, false);
+      }
       logActivity('Transfer Stok Receive', `Konfirmasi terima ${inputStr}/${dispatchedQty} unit untuk transfer ${transferId}`);
       setStatusMsg({ type: 'ok', text: `Tahap 2 (Receive) selesai: ${inputStr} unit masuk stok gudang tujuan (total persediaan perusahaan tetap konsisten).` });
     } catch (err: any) {

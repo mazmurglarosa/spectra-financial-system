@@ -2,6 +2,7 @@ import systemStatusHandler from './_handlers/system/status.js';
 import systemDataHandler from './_handlers/system/data.js';
 import systemSyncHandler from './_handlers/system/sync.js';
 import systemHealthHandler from './_handlers/system/health.js';
+import systemTaxSyncHandler from './_handlers/system/tax-sync.js';
 import { resolveSubpath, handleCorsAndSecurity } from './_lib/routerHelper.js';
 
 interface RouteDefinition {
@@ -12,6 +13,7 @@ interface RouteDefinition {
 const SYSTEM_ROUTES: Record<string, RouteDefinition> = {
   'status': { methods: ['GET', 'OPTIONS'], handler: systemStatusHandler },
   'health': { methods: ['GET', 'OPTIONS'], handler: systemHealthHandler },
+  'tax-sync': { methods: ['GET', 'POST', 'OPTIONS'], handler: systemTaxSyncHandler },
   'data': { methods: ['GET', 'OPTIONS'], handler: systemDataHandler },
   'sync': { methods: ['GET', 'POST', 'OPTIONS'], handler: systemSyncHandler }
 };

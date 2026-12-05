@@ -17,7 +17,9 @@ import {
   loadProcurementWorkspace,
   ProcurementProject,
   ProcurementWorkspaceState,
-  saveProcurementWorkspace
+  pushProcurementActionToServer,
+  saveProcurementWorkspace,
+  syncProcurementFromServer
 } from '../services/procurementService';
 import { hasProcurementPermission, resolveBusinessPermissions } from '../services/sopComplianceCatalog';
 import { setPendingJournalDraft } from '../services/autoRecordService';
@@ -41,6 +43,11 @@ export const ProcurementBillingView: React.FC<ProcurementBillingViewProps> = ({ 
 
   useEffect(() => {
     setWorkspace(loadProcurementWorkspace(isDemoMode));
+    if (!isDemoMode) {
+      syncProcurementFromServer(false).then(res => {
+        if (res.serverSynced) setWorkspace(res.workspace);
+      });
+    }
   }, [isDemoMode]);
 
   const userPerms = useMemo(
@@ -65,6 +72,9 @@ export const ProcurementBillingView: React.FC<ProcurementBillingViewProps> = ({ 
     };
     setWorkspace(nextState);
     saveProcurementWorkspace(nextState, isDemoMode);
+    if (!isDemoMode) {
+      void pushProcurementActionToServer('UPSERT_PROJECT', { project: nextProj }, false);
+    }
   };
 
   const handleIssueInvoice = () => {

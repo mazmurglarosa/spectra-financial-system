@@ -84,19 +84,19 @@ CREATE TABLE IF NOT EXISTS public.procurement_transfers (
   CHECK (from_warehouse_id <> to_warehouse_id)
 );
 
--- 5. Referensi Tarif Pajak & HS Code Terverifikasi
+-- 5. Referensi Tarif Pajak & HS Code Terverifikasi (TANPA DEFAULT 0 agar gagal cari tidak diam-diam 0%)
 CREATE TABLE IF NOT EXISTS public.procurement_tax_references (
   id TEXT PRIMARY KEY,
   hs_code TEXT NOT NULL,
   description TEXT NOT NULL,
   import_scheme TEXT NOT NULL,
   origin_country TEXT NOT NULL DEFAULT 'ALL',
-  bea_masuk_rate NUMERIC(8, 4) NOT NULL DEFAULT 0,
-  ppn_legal_rate NUMERIC(8, 4) NOT NULL DEFAULT 0,
-  ppn_dpp_factor NUMERIC(8, 6) NOT NULL DEFAULT 1,
-  pph22_api_rate NUMERIC(8, 4) NOT NULL DEFAULT 0,
-  pph22_non_api_rate NUMERIC(8, 4) NOT NULL DEFAULT 0,
-  ppnbm_rate NUMERIC(8, 4) NOT NULL DEFAULT 0,
+  bea_masuk_rate NUMERIC(8, 4),
+  ppn_legal_rate NUMERIC(8, 4),
+  ppn_dpp_factor NUMERIC(8, 6) DEFAULT 1,
+  pph22_api_rate NUMERIC(8, 4),
+  pph22_non_api_rate NUMERIC(8, 4),
+  ppnbm_rate NUMERIC(8, 4),
   lartas_note TEXT DEFAULT '',
   legal_basis TEXT NOT NULL DEFAULT '',
   effective_from DATE NOT NULL DEFAULT CURRENT_DATE,
@@ -106,7 +106,24 @@ CREATE TABLE IF NOT EXISTS public.procurement_tax_references (
   verified_by_apu TEXT,
   approved_by_cfo TEXT,
   version INT NOT NULL DEFAULT 1,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (
+    ref_status <> 'VERIFIED_ACTIVE'
+    OR (bea_masuk_rate IS NOT NULL AND ppn_legal_rate IS NOT NULL AND pph22_api_rate IS NOT NULL AND pph22_non_api_rate IS NOT NULL)
+  )
+);
+
+-- 5b. Log Eksekusi Scheduler 14-Harian & Kurs Pajak Mingguan
+CREATE TABLE IF NOT EXISTS public.procurement_tax_sync_runs (
+  id TEXT PRIMARY KEY,
+  run_type TEXT NOT NULL CHECK (run_type IN ('WEEKLY_TAX_FX', 'BIWEEKLY_REGULATION')),
+  source_url TEXT NOT NULL,
+  kmk_or_ref_number TEXT DEFAULT '',
+  status TEXT NOT NULL CHECK (status IN ('SUCCESS_PENDING_APPROVAL', 'SOURCE_UNREACHABLE', 'PARSE_ERROR', 'VERIFIED_NO_CHANGE')),
+  extracted_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  error_detail TEXT DEFAULT '',
+  executed_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 6. Penjaga Duplikasi Lintas-Modul (Auto Record vs Procurement)
@@ -131,6 +148,7 @@ ALTER TABLE public.procurement_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.procurement_warehouse_stocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.procurement_transfers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.procurement_tax_references ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.procurement_tax_sync_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.procurement_source_links ENABLE ROW LEVEL SECURITY;
 
 DO $$
@@ -143,6 +161,7 @@ BEGIN
     'procurement_warehouse_stocks',
     'procurement_transfers',
     'procurement_tax_references',
+    'procurement_tax_sync_runs',
     'procurement_source_links'
   ]
   LOOP
@@ -168,6 +187,7 @@ REVOKE ALL ON TABLE
   public.procurement_warehouse_stocks,
   public.procurement_transfers,
   public.procurement_tax_references,
+  public.procurement_tax_sync_runs,
   public.procurement_source_links
 FROM PUBLIC, anon, authenticated;
 
@@ -177,6 +197,7 @@ GRANT ALL ON TABLE
   public.procurement_warehouse_stocks,
   public.procurement_transfers,
   public.procurement_tax_references,
+  public.procurement_tax_sync_runs,
   public.procurement_source_links
 TO service_role;
 

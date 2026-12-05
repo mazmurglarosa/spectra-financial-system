@@ -31,5 +31,11 @@
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/system/tax-sync",
+      "schedule": "0 2 * * 3"
+    }
   ]
 }

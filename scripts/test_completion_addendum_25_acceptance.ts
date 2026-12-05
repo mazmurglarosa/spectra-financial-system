@@ -10,6 +10,7 @@ import {
 import {
   applyStageRevision,
   buildProcurementEventJournalLines,
+  compareSupplierQuotes,
   computeProjectProfitability,
   createDemoProcurementState,
   createEmptyProcurementState,
@@ -36,6 +37,7 @@ import {
   resolveServerBusinessRoles,
   validateBackendStageTransition
 } from '../api/_handlers/financial/procurement';
+import { parseKemenkeuKursPajakHtml } from '../api/_lib/taxSyncRunner';
 import { buildOfficialFormHtml } from '../src/utils/procurementFormsGenerator';
 import { Transaction } from '../src/types/accounting';
 
@@ -349,4 +351,11 @@ const corpTax = calculateCorporateTax(fiscal.fiscalNetProfit, fiscal.totalRevenu
 assert.ok(corpTax.totalIncomeTax >= 0);
 console.log('[PASS] 24 & 25. Demo workspace isolation & existing SPECTRA accounting/fiscal engine regression 0 errors');
 
+const supplierComp = compareSupplierQuotes([
+  { id: '1', supplierName: 'A', originCountry: 'ID', unitPriceIdr: 100000, qty: 10, freightAndClearanceIdr: 50000, estimatedDutyAndTaxIdr: 0, leadTimeDays: 3, paymentTerms: 'Net 30' },
+  { id: '2', supplierName: 'B', originCountry: 'CN', unitPriceIdr: 95000, qty: 10, freightAndClearanceIdr: 200000, estimatedDutyAndTaxIdr: 100000, leadTimeDays: 14, paymentTerms: 'TT' }
+]);
+assert.strictEqual(supplierComp[0].supplierName, 'A');
+assert.strictEqual(supplierComp[0].totalLandedCostIdr, 1_050_000);
+assert.strictEqual(parseKemenkeuKursPajakHtml('<html><body>58/MK/EF.2/2026 Dolar Amerika Serikat 18.299,00' + ' '.repeat(600) + '</body></html>')?.ratesIdr.USD, 18299);
 console.log('\nALL_25_ACCEPTANCE_CRITERIA_VERIFIED_PASSED: 25/25');

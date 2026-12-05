@@ -1,4 +1,5 @@
 import { authenticateFinancialRequest } from '../../_lib/financialAuth.js';
+import { runOfficialTaxSync } from '../../_lib/taxSyncRunner.js';
 
 export type ServerBusinessRole =
   | 'CEO'
@@ -72,9 +73,18 @@ export function authorizeProcurementAction(
         ? { allowed: true }
         : { allowed: false, reason: 'Otorisasi ditolak: eksekusi PO dilakukan Tim Pembelian (PTm) atau CFO.' };
     case 'MANAGE_WAREHOUSE':
+    case 'UPSERT_STOCK':
       return has('WAREHOUSE_MANAGER', 'COO', 'SYSTEM_ADMIN')
         ? { allowed: true }
         : { allowed: false, reason: 'Otorisasi ditolak: manajemen master gudang hanya untuk Manajer Gudang, COO, atau Admin Sistem.' };
+    case 'RUN_OFFICIAL_TAX_SYNC':
+      return has('APU', 'CFO', 'SYSTEM_ADMIN')
+        ? { allowed: true }
+        : { allowed: false, reason: 'Otorisasi ditolak: kalibrasi sumber resmi Tax Engine hanya untuk ApU, CFO, atau Admin Sistem.' };
+    case 'UPSERT_TAX_REFERENCE':
+      return has('APU', 'CFO')
+        ? { allowed: true }
+        : { allowed: false, reason: 'Otorisasi ditolak: pengelolaan referensi pajak hanya untuk ApU atau CFO.' };
     case 'DISPATCH_TRANSFER':
     case 'RECEIVE_TRANSFER':
       return has('WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF', 'COO')
@@ -144,15 +154,17 @@ export default async function handler(req: any, res: any) {
 
   if (method === 'GET') {
     try {
-      const [whRes, prjRes, stkRes, trRes, linkRes] = await Promise.all([
+      const [whRes, prjRes, stkRes, trRes, linkRes, taxRefRes, taxRunRes] = await Promise.all([
         supabase.from('procurement_warehouses').select('*').order('code'),
         supabase.from('procurement_projects').select('*').order('updated_at', { ascending: false }),
         supabase.from('procurement_warehouse_stocks').select('*'),
         supabase.from('procurement_transfers').select('*').order('dispatched_at', { ascending: false }).limit(200),
-        supabase.from('procurement_source_links').select('*')
+        supabase.from('procurement_source_links').select('*'),
+        supabase.from('procurement_tax_references').select('*').order('hs_code'),
+        supabase.from('procurement_tax_sync_runs').select('*').order('created_at', { ascending: false }).limit(20)
       ]);
 
-      const err = whRes.error || prjRes.error || stkRes.error || trRes.error || linkRes.error;
+      const err = whRes.error || prjRes.error || stkRes.error || trRes.error || linkRes.error || taxRefRes.error || taxRunRes.error;
       if (err) {
         if (isMissingSchemaError(err.message)) {
           return res.status(503).json({
@@ -167,11 +179,58 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({
         success: true,
         businessRoles: roles,
-        warehouses: whRes.data || [],
-        projects: prjRes.data || [],
-        warehouseStocks: stkRes.data || [],
-        transfers: trRes.data || [],
-        sourceLinks: linkRes.data || []
+        warehouses: (whRes.data || []).map((w: any) => ({
+          id: w.id,
+          code: w.code,
+          name: w.name,
+          address: w.address,
+          picName: w.pic_name,
+          contactInfo: w.contact_info,
+          ownershipType: w.ownership_type,
+          storageNotes: w.storage_notes || '',
+          isActive: w.is_active !== false,
+          hasTransactionHistory: Boolean(w.has_transaction_history),
+          createdAt: w.created_at
+        })),
+        projects: (prjRes.data || []).map((p: any) => p.data_json).filter((d: any) => d && d.id),
+        warehouseStocks: (stkRes.data || []).map((s: any) => ({
+          warehouseId: s.warehouse_id,
+          sku: s.sku,
+          itemName: s.item_name,
+          unit: s.unit,
+          availableQty: Number(s.available_qty) || 0,
+          inTransitOutQty: Number(s.in_transit_out_qty) || 0,
+          movingAvgCost: Number(s.moving_avg_cost) || 0
+        })),
+        transfers: (trRes.data || []).map((t: any) => ({
+          id: t.id,
+          transferNo: t.transfer_no,
+          projectId: t.project_id || undefined,
+          fromWarehouseId: t.from_warehouse_id,
+          toWarehouseId: t.to_warehouse_id,
+          sku: t.sku,
+          itemName: t.item_name,
+          qtyDispatched: Number(t.qty_dispatched) || 0,
+          qtyReceived: Number(t.qty_received) || 0,
+          qtyDiscrepancy: Number(t.qty_discrepancy) || 0,
+          status: t.status,
+          dispatchedBy: t.dispatched_by,
+          dispatchedAt: t.dispatched_at,
+          receivedBy: t.received_by || undefined,
+          receivedAt: t.received_at || undefined,
+          evidenceRef: t.evidence_ref || '',
+          notes: t.notes || ''
+        })),
+        sourceLinks: (linkRes.data || []).map((l: any) => ({
+          fingerprint: l.source_fingerprint,
+          projectId: l.project_id,
+          transactionId: l.transaction_id,
+          refNumber: l.document_ref,
+          linkedAt: l.created_at,
+          linkedBy: l.linked_by
+        })),
+        taxReferences: taxRefRes.data || [],
+        taxSyncRuns: taxRunRes.data || []
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Gagal memuat workspace procurement.' });
@@ -309,6 +368,69 @@ export default async function handler(req: any, res: any) {
           const status = error.message.toLowerCase().includes('unique') ? 409 : 400;
           return res.status(status).json({ success: false, error: error.message });
         }
+        return res.status(200).json({ success: true });
+      }
+
+      if (action === 'RUN_OFFICIAL_TAX_SYNC') {
+        const runType = body.runType === 'BIWEEKLY_REGULATION' ? 'BIWEEKLY_REGULATION' : 'WEEKLY_TAX_FX';
+        const result = await runOfficialTaxSync({
+          supabase,
+          runType,
+          executedBy: dbUser.username
+        });
+        return res.status(200).json({ success: result.ok, result });
+      }
+
+      if (action === 'UPSERT_TAX_REFERENCE') {
+        const ref = body.reference;
+        if (!ref || !ref.id || !ref.hsCode) {
+          return res.status(400).json({ success: false, error: 'Payload referensi pajak tidak lengkap.' });
+        }
+        const status = ref.referenceStatus === 'VERIFIED_ACTIVE' && !roles.includes('CFO')
+          ? 'PENDING_CFO_APPROVAL'
+          : (ref.referenceStatus || 'UNVERIFIED');
+        const { error } = await supabase.from('procurement_tax_references').upsert({
+          id: ref.id,
+          hs_code: ref.hsCode,
+          description: ref.itemCategory || '',
+          import_scheme: ref.importScheme || 'COMMERCIAL_MFN',
+          origin_country: ref.originCountryScope || 'ALL',
+          bea_masuk_rate: ref.beaMasukRatePercent ?? null,
+          ppn_legal_rate: ref.ppnLegalRatePercent ?? null,
+          ppn_dpp_factor: ref.ppnDppFactor ?? 1,
+          pph22_api_rate: ref.pph22WithApiRatePercent ?? null,
+          pph22_non_api_rate: ref.pph22NonApiRatePercent ?? null,
+          ppnbm_rate: ref.ppnbmRatePercent ?? null,
+          lartas_note: ref.lartasRequirement || '',
+          legal_basis: ref.legalBasis || '',
+          effective_from: ref.effectiveFrom || new Date().toISOString().slice(0, 10),
+          effective_until: ref.effectiveUntil || null,
+          ref_status: status,
+          verified_by_apu: ref.verifiedByApu || null,
+          approved_by_cfo: status === 'VERIFIED_ACTIVE' ? (ref.approvedByCfo || dbUser.username) : null,
+          version: Number(ref.version) || 1,
+          updated_at: new Date().toISOString()
+        });
+        if (error) return res.status(400).json({ success: false, error: error.message });
+        return res.status(200).json({ success: true, referenceId: ref.id, effectiveStatus: status });
+      }
+
+      if (action === 'UPSERT_STOCK') {
+        const st = body.stock;
+        if (!st || !st.warehouseId || !st.sku) {
+          return res.status(400).json({ success: false, error: 'Payload stok gudang tidak lengkap.' });
+        }
+        const { error } = await supabase.from('procurement_warehouse_stocks').upsert({
+          warehouse_id: st.warehouseId,
+          sku: st.sku,
+          item_name: st.itemName || st.sku,
+          unit: st.unit || 'pcs',
+          available_qty: Math.max(0, Number(st.availableQty) || 0),
+          in_transit_out_qty: Math.max(0, Number(st.inTransitOutQty) || 0),
+          moving_avg_cost: Math.max(0, Number(st.movingAvgCost) || 0),
+          updated_at: new Date().toISOString()
+        });
+        if (error) return res.status(400).json({ success: false, error: error.message });
         return res.status(200).json({ success: true });
       }
 

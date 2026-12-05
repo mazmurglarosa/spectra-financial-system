@@ -24,6 +24,7 @@ import {
   TaxEngineWorkspaceState
 } from '../services/taxEngineService';
 import { hasProcurementPermission, resolveBusinessPermissions } from '../services/sopComplianceCatalog';
+import { pushProcurementActionToServer, syncProcurementFromServer } from '../services/procurementService';
 import { ActiveTab } from '../components/layout/Sidebar';
 
 interface TaxIntelligenceViewProps {
@@ -36,10 +37,19 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
   const [taxEngine, setTaxEngine] = useState<TaxEngineWorkspaceState>(() =>
     loadTaxEngineState(isDemoMode, settings)
   );
+  const [syncRuns, setSyncRuns] = useState<any[]>([]);
+  const [syncLoading, setSyncLoading] = useState(false);
   const [engineMsg, setEngineMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     setTaxEngine(loadTaxEngineState(isDemoMode, settings));
+    if (!isDemoMode) {
+      syncProcurementFromServer(false).then(res => {
+        if (res.serverSynced && Array.isArray(res.taxSyncRuns)) setSyncRuns(res.taxSyncRuns);
+      });
+    } else {
+      setSyncRuns([]);
+    }
   }, [isDemoMode, settings]);
 
   const userPerms = useMemo(
@@ -79,10 +89,48 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
     saveTaxEngineState(next, isDemoMode);
   };
 
-  const handleRunSchedulerCheck = () => {
+  const handleRunSchedulerCheck = async () => {
     const now = new Date();
     const next14 = new Date(now.getTime() + 14 * 86400000);
     const next7 = new Date(now.getTime() + 7 * 86400000);
+
+    if (!isDemoMode) {
+      setSyncLoading(true);
+      try {
+        const res = await pushProcurementActionToServer('RUN_OFFICIAL_TAX_SYNC', { runType: 'WEEKLY_TAX_FX' }, false);
+        const resReg = await pushProcurementActionToServer('RUN_OFFICIAL_TAX_SYNC', { runType: 'BIWEEKLY_REGULATION' }, false);
+        const fxPayload = res.data?.result?.extractedPayload;
+        const kmkNo = res.data?.result?.kmkOrRefNumber || '-';
+        const usdLive = fxPayload?.ratesIdr?.USD;
+        persistEngine({
+          ...taxEngine,
+          scheduler: {
+            ...taxEngine.scheduler,
+            lastRegulationCheckAt: now.toISOString(),
+            nextRegulationCheckDueAt: next14.toISOString(),
+            lastTaxFxCheckAt: now.toISOString(),
+            nextTaxFxCheckDueAt: next7.toISOString(),
+            weeklyTaxFxRateUsdIdr: usdLive || taxEngine.scheduler.weeklyTaxFxRateUsdIdr,
+            weeklyTaxFxSourceNote: usdLive
+              ? `Sumber Resmi Kemenkeu (${kmkNo}) diperiksa ${now.toISOString().slice(0, 10)} — Pending Approval ApU/CFO`
+              : `Pemeriksaan sumber resmi gagal (${res.data?.result?.errorDetail || res.error || 'tidak terjangkau'}); kurs lama tetap ditahan`
+          }
+        });
+        const fresh = await syncProcurementFromServer(false);
+        if (fresh.serverSynced) setSyncRuns(fresh.taxSyncRuns);
+        logActivity('Kalibrasi Sumber Resmi Kemenkeu Tax Engine', `KMK ${kmkNo} | USD ${usdLive || 'N/A'}`);
+        setEngineMsg({
+          type: usdLive || resReg.success ? 'ok' : 'err',
+          text: usdLive
+            ? `Kurs Pajak Resmi Kemenkeu (${kmkNo}) terbaca: USD = Rp ${Number(usdLive).toLocaleString('id-ID')}. Disimpan sebagai draft pending verifikasi ApU & persetujuan CFO.`
+            : `Pemeriksaan ke sumber resmi Kemenkeu tercatat gagal/terblokir (${res.data?.result?.errorDetail || res.error || 'ERR'}). Sistem tidak mengarang kurs/tarif dummy.`
+        });
+      } finally {
+        setSyncLoading(false);
+      }
+      return;
+    }
+
     persistEngine({
       ...taxEngine,
       scheduler: {
@@ -93,10 +141,10 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
         nextTaxFxCheckDueAt: next7.toISOString()
       }
     });
-    logActivity('Kalibrasi Tax Engine (14 Hari & Kurs Mingguan)', isDemoMode ? 'Mode Demo' : 'Production');
+    logActivity('Simulasi Kalibrasi Tax Engine (14 Hari & Kurs Mingguan)', 'Mode Demo Terisolasi');
     setEngineMsg({
       type: 'ok',
-      text: 'Pemeriksaan jadwal regulasi 14 hari & kurs pajak mingguan diperbarui. Draft tarif baru tetap menunggu verifikasi ApU & persetujuan CFO (tidak pernah aktif otomatis oleh AI).'
+      text: '[SIMULASI DEMO] Pemeriksaan jadwal regulasi 14 hari & kurs pajak mingguan diperbarui (0 panggilan server resmi).'
     });
   };
 
@@ -434,11 +482,12 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
                 <h2 className="text-sm font-black text-slate-900">Jadwal Pembaruan 14 Hari &amp; Kurs Pajak Mingguan</h2>
                 <button
                   type="button"
+                  disabled={syncLoading}
                   onClick={handleRunSchedulerCheck}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-[11px] cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Jalankan Kalibrasi</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
+                  <span>{syncLoading ? 'Memeriksa Sumber Resmi...' : 'Jalankan Kalibrasi Sekarang'}</span>
                 </button>
               </div>
               <div className="text-[11px] text-slate-600">
@@ -449,6 +498,14 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
                 Kurs Pajak KMK USD/IDR: <strong>{formatRupiah(taxEngine.scheduler.weeklyTaxFxRateUsdIdr)}</strong> · Aktivasi Otomatis AI:{' '}
                 <strong className="text-rose-700">DINONAKTIFKAN (Wajib ApU -&gt; CFO)</strong>
               </div>
+              <div className="text-[10px] text-slate-500">{taxEngine.scheduler.weeklyTaxFxSourceNote}</div>
+              {syncRuns.length > 0 && (
+                <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-600 space-y-0.5 max-h-20 overflow-y-auto">
+                  {syncRuns.slice(0, 4).map(sr => (
+                    <div key={sr.id}>• [{sr.run_type}] {sr.kmk_or_ref_number || sr.status} — {String(sr.created_at).slice(0, 16)}</div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

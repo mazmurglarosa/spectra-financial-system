@@ -16,7 +16,8 @@ import {
   evaluateInvoiceReceivable,
   getWarehouseTotalInventory,
   loadProcurementWorkspace,
-  ProcurementWorkspaceState
+  ProcurementWorkspaceState,
+  syncProcurementFromServer
 } from '../services/procurementService';
 import { SOP_DISCREPANCY_LOG, SOP_STAGES } from '../services/sopComplianceCatalog';
 import { loadTaxEngineState } from '../services/taxEngineService';
@@ -35,6 +36,11 @@ export const ProcurementOverviewView: React.FC<ProcurementOverviewViewProps> = (
 
   useEffect(() => {
     setWorkspace(loadProcurementWorkspace(isDemoMode));
+    if (!isDemoMode) {
+      syncProcurementFromServer(false).then(res => {
+        if (res.serverSynced) setWorkspace(res.workspace);
+      });
+    }
   }, [isDemoMode]);
 
   const stockTotals = useMemo(() => getWarehouseTotalInventory(workspace), [workspace]);

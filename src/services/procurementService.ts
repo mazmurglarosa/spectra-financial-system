@@ -12,6 +12,7 @@
 
 import { Account, Transaction } from '../types/accounting';
 import { isDemoModeActive } from './demoModeService';
+import { callFinancialGateway } from '../lib/supabase';
 import { SuggestedJournalLine } from './autoRecordService';
 import {
   BusinessRoleCode,
@@ -1484,4 +1485,99 @@ export function buildProcurementEventJournalLines(params: {
   }
 
   return { lines, unconfirmedAccountNotes: notes };
+}
+
+// =========================================================================
+// SERVER SYNC (PRODUCTION PERSISTENCE) & SUPPLIER COMPARISON
+// =========================================================================
+
+export async function syncProcurementFromServer(isDemo = isDemoModeActive()): Promise<{
+  workspace: ProcurementWorkspaceState;
+  taxSyncRuns: any[];
+  serverSynced: boolean;
+  error?: string;
+}> {
+  const local = loadProcurementWorkspace(isDemo);
+  if (isDemo || typeof window === 'undefined') {
+    return { workspace: local, taxSyncRuns: [], serverSynced: false };
+  }
+  try {
+    const res = await callFinancialGateway('/api/financial/procurement', { method: 'GET' });
+    if (!res?.success) {
+      return { workspace: local, taxSyncRuns: [], serverSynced: false, error: res?.error };
+    }
+    const merged: ProcurementWorkspaceState = {
+      ...local,
+      projects: Array.isArray(res.projects) ? res.projects : local.projects,
+      warehouses: Array.isArray(res.warehouses) ? res.warehouses : local.warehouses,
+      warehouseStocks: Array.isArray(res.warehouseStocks) ? res.warehouseStocks : local.warehouseStocks,
+      transfers: Array.isArray(res.transfers) ? res.transfers : local.transfers,
+      sourceLinks: Array.isArray(res.sourceLinks) ? res.sourceLinks : local.sourceLinks
+    };
+    saveProcurementWorkspace(merged, false);
+    return {
+      workspace: merged,
+      taxSyncRuns: Array.isArray(res.taxSyncRuns) ? res.taxSyncRuns : [],
+      serverSynced: true
+    };
+  } catch (err: any) {
+    return { workspace: local, taxSyncRuns: [], serverSynced: false, error: err?.message };
+  }
+}
+
+export async function pushProcurementActionToServer(
+  action: string,
+  payload: Record<string, any>,
+  isDemo = isDemoModeActive()
+): Promise<{ success: boolean; data?: any; error?: string }> {
+  if (isDemo || typeof window === 'undefined') {
+    return { success: true };
+  }
+  try {
+    const res = await callFinancialGateway('/api/financial/procurement', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    return { success: Boolean(res?.success), data: res, error: res?.error };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Gagal sinkronisasi ke backend Production.' };
+  }
+}
+
+export interface SupplierQuoteInput {
+  id: string;
+  supplierName: string;
+  originCountry: string;
+  unitPriceIdr: number;
+  qty: number;
+  freightAndClearanceIdr: number;
+  estimatedDutyAndTaxIdr: number;
+  leadTimeDays: number;
+  paymentTerms: string;
+}
+
+export interface SupplierQuoteComparisonRow extends SupplierQuoteInput {
+  totalLandedCostIdr: number;
+  landedUnitCostIdr: number;
+  rank: number;
+}
+
+export function compareSupplierQuotes(quotes: SupplierQuoteInput[]): SupplierQuoteComparisonRow[] {
+  const computed = quotes.map(q => {
+    const qty = Math.max(1, Number(q.qty) || 1);
+    const totalLandedCostIdr =
+      Math.round(Math.max(0, Number(q.unitPriceIdr) || 0) * qty) +
+      Math.round(Math.max(0, Number(q.freightAndClearanceIdr) || 0)) +
+      Math.round(Math.max(0, Number(q.estimatedDutyAndTaxIdr) || 0));
+    return {
+      ...q,
+      qty,
+      totalLandedCostIdr,
+      landedUnitCostIdr: Math.round(totalLandedCostIdr / qty),
+      rank: 0
+    };
+  });
+  computed.sort((a, b) => a.totalLandedCostIdr - b.totalLandedCostIdr || a.leadTimeDays - b.leadTimeDays);
+  return computed.map((row, idx) => ({ ...row, rank: idx + 1 }));
 }

@@ -115,7 +115,7 @@ export interface ConnectionTestResult {
 let rateLimitCooldownUntil = 0;
 
 // Client Gateway untuk memanggil Backend API Vercel Serverless terautentikasi
-async function callFinancialGateway(endpoint: string, options: RequestInit = {}): Promise<any> {
+export async function callFinancialGateway(endpoint: string, options: RequestInit = {}): Promise<any> {
   if (typeof window === 'undefined') return null;
 
   // Jika sedang masa cooldown rate-limit, tolak request segera sebelum network trip (mencegah retry storm)

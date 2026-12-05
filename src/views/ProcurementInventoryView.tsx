@@ -24,6 +24,7 @@ import {
   applyStageRevision,
   buildBalancedPurchaseTransactionFromPo,
   buildProcurementEventJournalLines,
+  compareSupplierQuotes,
   computePoTotals,
   computeProjectProfitability,
   findDuplicateTransactionMatch,
@@ -37,7 +38,10 @@ import {
   ProjectAdditionalCostItem,
   PurchaseOrderLine,
   PurchaseOrderRecord,
-  saveProcurementWorkspace
+  pushProcurementActionToServer,
+  saveProcurementWorkspace,
+  SupplierQuoteInput,
+  syncProcurementFromServer
 } from '../services/procurementService';
 import {
   BUSINESS_ROLE_LABELS,
@@ -73,6 +77,14 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
     const nextWs = loadProcurementWorkspace(isDemoMode);
     setWorkspace(nextWs);
     setSelectedProjectId(prev => (nextWs.projects.some(p => p.id === prev) ? prev : nextWs.projects[0]?.id || ''));
+    if (!isDemoMode) {
+      syncProcurementFromServer(false).then(res => {
+        if (res.serverSynced) {
+          setWorkspace(res.workspace);
+          setSelectedProjectId(prev => (res.workspace.projects.some(p => p.id === prev) ? prev : res.workspace.projects[0]?.id || ''));
+        }
+      });
+    }
   }, [isDemoMode]);
 
   useEffect(() => {
@@ -151,6 +163,11 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
   const [draftLines, setDraftLines] = useState<PurchaseOrderLine[]>([]);
   const [quotationText, setQuotationText] = useState('');
   const [parsedQuotation, setParsedQuotation] = useState<{ itemName: string; qty: number; unitPrice: number; lineTotal: number }[]>([]);
+  const [quotesToCompare, setQuotesToCompare] = useState<SupplierQuoteInput[]>([
+    { id: 'sq-1', supplierName: 'Supplier Domestik A', originCountry: 'Indonesia', unitPriceIdr: 2800000, qty: 10, freightAndClearanceIdr: 850000, estimatedDutyAndTaxIdr: 3080000, leadTimeDays: 5, paymentTerms: 'Net 30' },
+    { id: 'sq-2', supplierName: 'Supplier Impor B', originCountry: 'China', unitPriceIdr: 2400000, qty: 10, freightAndClearanceIdr: 3200000, estimatedDutyAndTaxIdr: 1200000, leadTimeDays: 18, paymentTerms: 'TT Advance' }
+  ]);
+  const comparedSuppliers = useMemo(() => compareSupplierQuotes(quotesToCompare), [quotesToCompare]);
 
   const inventoryValue = useMemo(
     () => workspace.items.reduce((sum, it) => sum + Math.max(0, it.stockQty) * Math.max(0, it.movingAvgCost), 0),
@@ -163,11 +180,14 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
   }, [accounts]);
   const vendorOptions = useMemo(() => contacts.filter(c => c.type === 'vendor'), [contacts]);
 
-  const updateProjectInWorkspace = (updated: ProcurementProject) => {
+  const updateProjectInWorkspace = (updated: ProcurementProject, actionName = 'UPSERT_PROJECT') => {
     persistWorkspace({
       ...workspace,
       projects: workspace.projects.map(p => (p.id === updated.id ? updated : p))
     });
+    if (!isDemoMode) {
+      void pushProcurementActionToServer(actionName, { project: updated }, false);
+    }
   };
 
   const handleCreateProject = (e: React.FormEvent) => {
@@ -235,6 +255,9 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
       updatedAt: nowIso
     };
     persistWorkspace({ ...workspace, projects: [created, ...workspace.projects] });
+    if (!isDemoMode) {
+      void pushProcurementActionToServer('UPSERT_PROJECT', { project: created }, false);
+    }
     setSelectedProjectId(created.id);
     setNewProjTitle('');
     setNewProjCustomer('');
@@ -1092,50 +1115,98 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
         </div>
       )}
 
-      {/* TAB 6: NON-AI QUOTATION PARSER */}
+      {/* TAB 6: NON-AI QUOTATION PARSER & SUPPLIER COMPARISON */}
       {subTab === 'quotation' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
-          <div className="flex items-start gap-2.5">
-            <ClipboardList className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Parser Quotation Supplier Terstruktur (Non-AI — 0 Kuota Groq)</h2>
-              <p className="text-[11px] text-slate-500">Tempel teks penawaran format <code>Nama Barang, Qty, Harga Satuan</code>.</p>
-            </div>
-          </div>
-          <textarea
-            rows={4}
-            value={quotationText}
-            onChange={e => setQuotationText(e.target.value)}
-            placeholder="Baut M12 Baja, 50, 15000&#10;Kabel NYM 3x2.5mm, 10, 420000"
-            className="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs"
-          />
-          <button type="button" onClick={() => setParsedQuotation(parseSimulatedQuotationText(quotationText))} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl cursor-pointer">
-            Analisis Baris Quotation
-          </button>
-          {parsedQuotation.length > 0 && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
+        <div className="space-y-5 text-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <h2 className="text-sm font-black text-slate-900">Perbandingan Penawaran Supplier (Cost &amp; Lead Time Benchmark)</h2>
+            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 font-bold">
-                    <th className="py-2 px-3">Item</th>
-                    <th className="py-2 px-3 text-right">Qty</th>
-                    <th className="py-2 px-3 text-right">Harga</th>
-                    <th className="py-2 px-3 text-right">Total</th>
+                    <th className="py-2 px-3">Peringkat</th>
+                    <th className="py-2 px-3">Supplier &amp; Negara Asal</th>
+                    <th className="py-2 px-3 text-right">Harga/Unit (IDR)</th>
+                    <th className="py-2 px-3 text-right">Logistik + Pajak Non-Kredit</th>
+                    <th className="py-2 px-3 text-right">Total Landed Cost</th>
+                    <th className="py-2 px-3 text-right">HPP/Unit</th>
+                    <th className="py-2 px-3">Lead Time &amp; Terms</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {parsedQuotation.map((row, idx) => (
-                    <tr key={idx}>
-                      <td className="py-2 px-3 font-semibold">{row.itemName}</td>
-                      <td className="py-2 px-3 text-right font-mono">{row.qty}</td>
-                      <td className="py-2 px-3 text-right font-mono">{formatRupiah(row.unitPrice)}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">{formatRupiah(row.lineTotal)}</td>
+                  {comparedSuppliers.map(q => (
+                    <tr key={q.id} className={q.rank === 1 ? 'bg-emerald-50/50' : ''}>
+                      <td className="py-2 px-3 font-black">{q.rank === 1 ? '#1 (Terhemat)' : `#${q.rank}`}</td>
+                      <td className="py-2 px-3">
+                        <input
+                          value={q.supplierName}
+                          onChange={e => setQuotesToCompare(prev => prev.map(x => x.id === q.id ? { ...x, supplierName: e.target.value } : x))}
+                          className="font-bold bg-transparent border-b border-slate-200 focus:outline-hidden"
+                        />
+                        <div className="text-[10px] text-slate-500">{q.originCountry} · {q.qty} unit</div>
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono">
+                        <input
+                          type="number"
+                          value={q.unitPriceIdr}
+                          onChange={e => setQuotesToCompare(prev => prev.map(x => x.id === q.id ? { ...x, unitPriceIdr: Number(e.target.value) || 0 } : x))}
+                          className="w-24 text-right font-mono bg-white border border-slate-200 rounded px-1.5 py-0.5"
+                        />
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono">{formatRupiah(q.freightAndClearanceIdr + q.estimatedDutyAndTaxIdr)}</td>
+                      <td className="py-2 px-3 text-right font-mono font-bold">{formatRupiah(q.totalLandedCostIdr)}</td>
+                      <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">{formatRupiah(q.landedUnitCostIdr)}</td>
+                      <td className="py-2 px-3">{q.leadTimeDays} hari · {q.paymentTerms}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div className="flex items-start gap-2.5">
+              <ClipboardList className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Parser Quotation Supplier Terstruktur (Non-AI — 0 Kuota Groq)</h2>
+                <p className="text-[11px] text-slate-500">Tempel teks penawaran format <code>Nama Barang, Qty, Harga Satuan</code>.</p>
+              </div>
+            </div>
+            <textarea
+              rows={3}
+              value={quotationText}
+              onChange={e => setQuotationText(e.target.value)}
+              placeholder="Baut M12 Baja, 50, 15000&#10;Kabel NYM 3x2.5mm, 10, 420000"
+              className="w-full p-3 rounded-xl border border-slate-200 font-mono text-xs"
+            />
+            <button type="button" onClick={() => setParsedQuotation(parseSimulatedQuotationText(quotationText))} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl cursor-pointer">
+              Analisis Baris Quotation
+            </button>
+            {parsedQuotation.length > 0 && (
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 font-bold">
+                      <th className="py-2 px-3">Item</th>
+                      <th className="py-2 px-3 text-right">Qty</th>
+                      <th className="py-2 px-3 text-right">Harga</th>
+                      <th className="py-2 px-3 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {parsedQuotation.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="py-2 px-3 font-semibold">{row.itemName}</td>
+                        <td className="py-2 px-3 text-right font-mono">{row.qty}</td>
+                        <td className="py-2 px-3 text-right font-mono">{formatRupiah(row.unitPrice)}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">{formatRupiah(row.lineTotal)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -1,0 +1,144 @@
+import { SupabaseClient } from '@supabase/supabase-js';
+
+export const KEMENKEU_KURS_PAJAK_URL = 'https://fiskal.kemenkeu.go.id/informasi-publik/kurs-pajak';
+export const KEMENKEU_REGULATION_URL = 'https://jdih.kemenkeu.go.id/';
+
+export interface ParsedKemenkeuKurs {
+  kmkNumber: string;
+  ratesIdr: Record<string, number>;
+  fetchedAt: string;
+}
+
+function parseIndoNumber(raw: string): number | null {
+  const cleaned = raw.replace(/\./g, '').replace(',', '.').trim();
+  const num = Number(cleaned);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+/**
+ * Parser deterministik halaman resmi Kurs Pajak Kemenkeu (`fiskal.kemenkeu.go.id`).
+ * Mengembalikan null/error jika struktur HTML tidak valid atau nomor KMK/USD tidak terbaca
+ * (TIDAK pernah menghasilkan tarif/kurs dummy Rp 0).
+ */
+export function parseKemenkeuKursPajakHtml(html: string): ParsedKemenkeuKurs | null {
+  if (!html || html.length < 500) return null;
+  const kmkNumber = html.match(/\d+\/MK\/[^<\s"]+/i)?.[0] || '';
+  const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  const extractCurrency = (labels: string[]): number | null => {
+    for (const lbl of labels) {
+      const rx = new RegExp(`${lbl}[^0-9]{0,60}([0-9]{1,3}(?:\\.[0-9]{3})*,[0-9]{2})`, 'i');
+      const m = text.match(rx);
+      if (m && m[1]) {
+        const val = parseIndoNumber(m[1]);
+        if (val) return val;
+      }
+    }
+    return null;
+  };
+
+  const ratesIdr: Record<string, number> = {};
+  const usd = extractCurrency(['Dolar Amerika Serikat', '\\bUSD\\b']);
+  const sgd = extractCurrency(['Dolar Singapura', '\\bSGD\\b']);
+  const eur = extractCurrency(['Euro\\b', '\\bEUR\\b']);
+  const cny = extractCurrency(['Yuan Tiongkok', 'Renminbi', '\\bCNY\\b']);
+
+  if (usd) ratesIdr.USD = usd;
+  if (sgd) ratesIdr.SGD = sgd;
+  if (eur) ratesIdr.EUR = eur;
+  if (cny) ratesIdr.CNY = cny;
+
+  if (!kmkNumber || !ratesIdr.USD) return null;
+
+  return {
+    kmkNumber,
+    ratesIdr,
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+export async function runOfficialTaxSync(params: {
+  supabase: SupabaseClient;
+  runType: 'WEEKLY_TAX_FX' | 'BIWEEKLY_REGULATION';
+  executedBy: string;
+}): Promise<{
+  ok: boolean;
+  runId: string;
+  status: 'SUCCESS_PENDING_APPROVAL' | 'SOURCE_UNREACHABLE' | 'PARSE_ERROR' | 'VERIFIED_NO_CHANGE';
+  kmkOrRefNumber: string;
+  extractedPayload: Record<string, any>;
+  errorDetail: string;
+}> {
+  const targetUrl =
+    params.runType === 'WEEKLY_TAX_FX' ? KEMENKEU_KURS_PAJAK_URL : KEMENKEU_REGULATION_URL;
+  const runId = `taxrun-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  let status: 'SUCCESS_PENDING_APPROVAL' | 'SOURCE_UNREACHABLE' | 'PARSE_ERROR' | 'VERIFIED_NO_CHANGE' =
+    'SOURCE_UNREACHABLE';
+  let kmkOrRefNumber = '';
+  let extractedPayload: Record<string, any> = {};
+  let errorDetail = '';
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    const resp = await fetch(targetUrl, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: { Accept: 'text/html,application/xhtml+xml' }
+    });
+    clearTimeout(timer);
+
+    if (!resp.ok) {
+      status = 'SOURCE_UNREACHABLE';
+      errorDetail = `HTTP ${resp.status} dari ${targetUrl}`;
+    } else {
+      const html = await resp.text();
+      if (params.runType === 'WEEKLY_TAX_FX') {
+        const parsed = parseKemenkeuKursPajakHtml(html);
+        if (!parsed) {
+          status = 'PARSE_ERROR';
+          errorDetail = 'Struktur HTML Kurs Pajak Kemenkeu tidak memuat KMK & nilai USD yang valid.';
+        } else {
+          kmkOrRefNumber = parsed.kmkNumber;
+          extractedPayload = parsed;
+          status = 'SUCCESS_PENDING_APPROVAL';
+        }
+      } else {
+        // Pemeriksaan regulasi 14-hari hanya mencatat keterjangkauan portal JDIH Kemenkeu secara nyata;
+        // aktivasi tarif baru tetap wajib verifikasi ApU + persetujuan CFO (tanpa aktivasi AI otomatis).
+        kmkOrRefNumber = `JDIH-CHECK-${new Date().toISOString().slice(0, 10)}`;
+        extractedPayload = {
+          sourceReachable: true,
+          bytesChecked: html.length,
+          checkedAt: new Date().toISOString(),
+          autoActivationAllowed: false
+        };
+        status = 'VERIFIED_NO_CHANGE';
+      }
+    }
+  } catch (err: any) {
+    status = 'SOURCE_UNREACHABLE';
+    errorDetail = err?.message || 'Timeout / koneksi ke sumber resmi gagal.';
+  }
+
+  await params.supabase.from('procurement_tax_sync_runs').insert({
+    id: runId,
+    run_type: params.runType,
+    source_url: targetUrl,
+    kmk_or_ref_number: kmkOrRefNumber,
+    status,
+    extracted_payload: extractedPayload,
+    error_detail: errorDetail,
+    executed_by: params.executedBy
+  });
+
+  return {
+    ok: status === 'SUCCESS_PENDING_APPROVAL' || status === 'VERIFIED_NO_CHANGE',
+    runId,
+    status,
+    kmkOrRefNumber,
+    extractedPayload,
+    errorDetail
+  };
+}
