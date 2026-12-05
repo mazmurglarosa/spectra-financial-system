@@ -37,7 +37,10 @@ import {
   resolveServerBusinessRoles,
   validateBackendStageTransition
 } from '../api/_handlers/financial/procurement';
-import { parseKemenkeuKursPajakHtml } from '../api/_lib/taxSyncRunner';
+import {
+  parseKemenkeuKursPajakHtml,
+  parseKemenkeuRegulationFeedHtml
+} from '../api/_lib/taxSyncRunner';
 import { buildOfficialFormHtml } from '../src/utils/procurementFormsGenerator';
 import { Transaction } from '../src/types/accounting';
 
@@ -358,4 +361,5 @@ const supplierComp = compareSupplierQuotes([
 assert.strictEqual(supplierComp[0].supplierName, 'A');
 assert.strictEqual(supplierComp[0].totalLandedCostIdr, 1_050_000);
 assert.strictEqual(parseKemenkeuKursPajakHtml('<html><body>58/MK/EF.2/2026 Dolar Amerika Serikat 18.299,00' + ' '.repeat(600) + '</body></html>')?.ratesIdr.USD, 18299);
+assert.strictEqual(parseKemenkeuRegulationFeedHtml('<html><body>PMK 84 TAHUN 2026 Tata Cara Pengenaan Tarif Bea Masuk atas Barang Impor PPN PPh' + ' '.repeat(600) + '</body></html>')[0]?.number, 'PMK 84 TAHUN 2026');
 console.log('\nALL_25_ACCEPTANCE_CRITERIA_VERIFIED_PASSED: 25/25');

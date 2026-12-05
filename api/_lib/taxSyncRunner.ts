@@ -57,6 +57,31 @@ export function parseKemenkeuKursPajakHtml(html: string): ParsedKemenkeuKurs | n
   };
 }
 
+export interface ParsedRegulationItem {
+  number: string;
+  summary: string;
+}
+
+/**
+ * Parser deterministik daftar peraturan terbaru JDIH Kemenkeu (`jdih.kemenkeu.go.id`).
+ * Mengambil regulasi PPN, PPh, PPnBM, Bea Masuk, Impor, HS Code & FTA sebagai draft tinjauan ApU.
+ */
+export function parseKemenkeuRegulationFeedHtml(html: string): ParsedRegulationItem[] {
+  if (!html || html.length < 500) return [];
+  const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const matches = text.match(/(?:PMK|KMK|PP|PER)\s+\d+\s+TAHUN\s+\d{4}[^.]{0,140}/gi) || [];
+  const relevant = new Map<string, ParsedRegulationItem>();
+  for (const raw of matches) {
+    if (!/(?:PPN|PPh|PPnBM|Bea Masuk|Impor|HS|FTA|Kemitraan|Tarif|Pajak|Pabean)/i.test(raw)) continue;
+    const num = raw.match(/(?:PMK|KMK|PP|PER)\s+\d+\s+TAHUN\s+\d{4}/i)?.[0] || raw.slice(0, 30);
+    if (!relevant.has(num)) {
+      relevant.set(num, { number: num.trim(), summary: raw.trim() });
+    }
+    if (relevant.size >= 10) break;
+  }
+  return Array.from(relevant.values());
+}
+
 export async function runOfficialTaxSync(params: {
   supabase: SupabaseClient;
   runType: 'WEEKLY_TAX_FX' | 'BIWEEKLY_REGULATION';
@@ -105,16 +130,16 @@ export async function runOfficialTaxSync(params: {
           status = 'SUCCESS_PENDING_APPROVAL';
         }
       } else {
-        // Pemeriksaan regulasi 14-hari hanya mencatat keterjangkauan portal JDIH Kemenkeu secara nyata;
-        // aktivasi tarif baru tetap wajib verifikasi ApU + persetujuan CFO (tanpa aktivasi AI otomatis).
-        kmkOrRefNumber = `JDIH-CHECK-${new Date().toISOString().slice(0, 10)}`;
+        const matchedRegs = parseKemenkeuRegulationFeedHtml(html);
+        kmkOrRefNumber = matchedRegs[0]?.number || `JDIH-CHECK-${new Date().toISOString().slice(0, 10)}`;
         extractedPayload = {
           sourceReachable: true,
-          bytesChecked: html.length,
+          matchedCount: matchedRegs.length,
+          regulationsMatched: matchedRegs,
           checkedAt: new Date().toISOString(),
           autoActivationAllowed: false
         };
-        status = 'VERIFIED_NO_CHANGE';
+        status = matchedRegs.length > 0 ? 'SUCCESS_PENDING_APPROVAL' : 'VERIFIED_NO_CHANGE';
       }
     }
   } catch (err: any) {
