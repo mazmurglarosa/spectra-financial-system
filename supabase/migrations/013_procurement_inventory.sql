@@ -133,23 +133,34 @@ ALTER TABLE public.procurement_transfers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.procurement_tax_references ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.procurement_source_links ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Service Role Full procurement_warehouses" ON public.procurement_warehouses;
-CREATE POLICY "Service Role Full procurement_warehouses" ON public.procurement_warehouses FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Service Role Full procurement_projects" ON public.procurement_projects;
-CREATE POLICY "Service Role Full procurement_projects" ON public.procurement_projects FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Service Role Full procurement_warehouse_stocks" ON public.procurement_warehouse_stocks;
-CREATE POLICY "Service Role Full procurement_warehouse_stocks" ON public.procurement_warehouse_stocks FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Service Role Full procurement_transfers" ON public.procurement_transfers;
-CREATE POLICY "Service Role Full procurement_transfers" ON public.procurement_transfers FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Service Role Full procurement_tax_references" ON public.procurement_tax_references;
-CREATE POLICY "Service Role Full procurement_tax_references" ON public.procurement_tax_references FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Service Role Full procurement_source_links" ON public.procurement_source_links;
-CREATE POLICY "Service Role Full procurement_source_links" ON public.procurement_source_links FOR ALL TO service_role USING (true) WITH CHECK (true);
+DO $$
+DECLARE
+  v_tbl TEXT;
+BEGIN
+  FOREACH v_tbl IN ARRAY ARRAY[
+    'procurement_warehouses',
+    'procurement_projects',
+    'procurement_warehouse_stocks',
+    'procurement_transfers',
+    'procurement_tax_references',
+    'procurement_source_links'
+  ]
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_policies
+      WHERE schemaname = 'public'
+        AND tablename = v_tbl
+        AND policyname = 'Service Role Full ' || v_tbl
+    ) THEN
+      EXECUTE format(
+        'CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',
+        'Service Role Full ' || v_tbl,
+        v_tbl
+      );
+    END IF;
+  END LOOP;
+END;
+$$;
 
 REVOKE ALL ON TABLE
   public.procurement_warehouses,
