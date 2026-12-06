@@ -540,6 +540,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
               <span>4. Pengaturan PIN Keamanan Otorisasi RESET</span>
             </h3>
 
+            <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+              Pada mode Production, otorisasi PIN Reset divalidasi langsung di server menggunakan environment variable <code className="font-mono font-bold text-slate-800">SPECTRA_RESET_PIN</code> (Vercel Production), bukan PIN statis di browser.
+            </p>
             <form onSubmit={handlePinSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs max-w-2xl">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">PIN Saat Ini</label>
@@ -548,7 +551,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
                   required 
                   value={currPin}
                   onChange={e => setCurrPin(e.target.value)}
-                  placeholder="PIN saat ini (bawaan: 1234)" 
+                  placeholder="PIN saat ini" 
                   className="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono text-center bg-white focus:outline-none focus:border-sky-500"
                 />
               </div>

@@ -138,7 +138,7 @@ interface AccountingContextType {
     spreadsheetReset?: boolean;
     recoveryProcedure?: string;
   }>;
-  resetAllTransactions: (options?: { clearDrive?: boolean; zeroAccounts?: boolean }) => Promise<{
+  resetAllTransactions: (options?: { pin?: string; clearDrive?: boolean; zeroAccounts?: boolean }) => Promise<{
     success: boolean;
     status?: 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED';
     message: string;
@@ -533,7 +533,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   });
 
   const [securityPin, setSecurityPin] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_KEYS.PIN) || localStorage.getItem('spectra_security_pin_v3') || '1234';
+    if (isDemoModeActive()) return localStorage.getItem(STORAGE_KEYS.PIN) || 'DEMO';
+    return '';
   });
 
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => {
@@ -1431,8 +1432,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (isDemoModeActive()) {
       return resetDemoData();
     }
-    if (pin.trim() !== securityPin.trim()) {
-      return { success: false, status: 'FAILED', message: 'PIN Otorisasi salah! Akses RESET ditolak.' };
+    const trimmedPin = String(pin || '').trim();
+    if (!trimmedPin || trimmedPin.length < 4 || trimmedPin.length > 16) {
+      return {
+        success: false,
+        status: 'FAILED',
+        errorCode: 'MISSING_OR_INVALID_PIN',
+        message: 'PIN otorisasi keamanan wajib diisi (4-16 karakter) sesuai SPECTRA_RESET_PIN server.'
+      };
     }
 
     const notifyStage = (stage: number) => {
@@ -1496,12 +1503,25 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     if (!resetRes || resetRes.databaseReset !== true) {
+      const code = resetRes?.errorCode || resetRes?.diagnosticCategory;
+      let clearMsg = '';
+      if (code === 'INVALID_RESET_PIN') {
+        clearMsg = 'PIN Otorisasi Reset salah atau ditolak oleh server (pastikan sesuai SPECTRA_RESET_PIN Production terbaru).';
+      } else if (code === 'RESET_PIN_NOT_CONFIGURED') {
+        clearMsg = resetRes?.error || 'Konfigurasi PIN Reset server (SPECTRA_RESET_PIN) belum disetel pada Vercel Production.';
+      } else if (resetRes?.statusCode === 401) {
+        clearMsg = resetRes?.error || 'Autentikasi sesi ditolak atau kedaluwarsa. Silakan login ulang.';
+      } else if (resetRes?.statusCode === 403 && !code) {
+        clearMsg = resetRes?.error || 'Akses ditolak: Anda tidak memiliki kewenangan otorisasi reset.';
+      } else {
+        clearMsg = `Database server menolak reset: ${resetRes?.error || resetRes?.message || 'Respon tidak valid'}. Seluruh data lokal tetap dipertahankan aman tanpa perubahan (Fail-Closed).`;
+      }
       return {
         success: false,
         status: 'FAILED',
-        errorCode: resetRes?.errorCode || resetRes?.diagnosticCategory,
+        errorCode: code,
         remediation: resetRes?.remediation,
-        message: `Database server menolak reset: ${resetRes?.error || resetRes?.message || 'Respon tidak valid'}. Seluruh data lokal tetap dipertahankan aman tanpa perubahan (Fail-Closed).`
+        message: clearMsg
       };
     }
 
@@ -1582,10 +1602,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       deletedTransactionsCount: resetRes.deletedTransactionsCount !== undefined ? resetRes.deletedTransactionsCount : transactions.length,
       spreadsheetReset: true
     };
-  }, [securityPin, accounts, transactions, contacts, settings, broadcastChange, logActivity, resetDemoData]);
+  }, [accounts, transactions, contacts, settings, broadcastChange, logActivity, resetDemoData]);
 
   const resetAllTransactions = useCallback(async (
-    options?: { clearDrive?: boolean; zeroAccounts?: boolean }
+    options?: { pin?: string; clearDrive?: boolean; zeroAccounts?: boolean }
   ): Promise<{
     success: boolean;
     status?: 'SUCCESS' | 'PARTIAL_FAILURE' | 'FAILED';
@@ -1595,8 +1615,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     spreadsheetReset?: boolean;
     recoveryProcedure?: string;
   }> => {
-    // Panggil mesin reset terkoordinasi (KONSISTEN: zeroAccounts default true untuk reset penuh)
-    const res = await resetWithPin(securityPin, {
+    const res = await resetWithPin(options?.pin || '', {
       confirmCode: 'RESET-SPECTRA',
       clearDrive: options?.clearDrive === true,
       zeroAccounts: options?.zeroAccounts !== false
@@ -1611,9 +1630,15 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       spreadsheetReset: res.spreadsheetReset,
       recoveryProcedure: res.recoveryProcedure
     };
-  }, [securityPin, resetWithPin]);
+  }, [resetWithPin]);
 
   const changePin = useCallback((oldPin: string, newPin: string): { success: boolean; message: string } => {
+    if (!isDemoModeActive()) {
+      return {
+        success: false,
+        message: 'PIN Reset Production dikelola secara aman di environment variable server SPECTRA_RESET_PIN (Vercel Production), bukan di browser.'
+      };
+    }
     if (oldPin.trim() !== securityPin.trim()) {
       return { success: false, message: 'PIN Saat Ini salah! Gagal memperbarui PIN.' };
     }
@@ -1622,8 +1647,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
     setSecurityPin(newPin.trim());
     localStorage.setItem(STORAGE_KEYS.PIN, newPin.trim());
-    logActivity('Ganti PIN', 'Memperbarui PIN otorisasi keamanan RESET');
-    return { success: true, message: 'PIN Keamanan berhasil diperbarui!' };
+    logActivity('Ganti PIN', 'Memperbarui PIN otorisasi keamanan RESET (Demo)');
+    return { success: true, message: 'PIN Keamanan berhasil diperbarui (Demo)!' };
   }, [securityPin, logActivity]);
 
   // Server Session Check on Mount

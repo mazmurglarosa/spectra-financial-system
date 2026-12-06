@@ -755,6 +755,7 @@ export async function deleteAllTransactionsFromSupabase(options?: {
   message?: string;
   error?: string;
   errorCode?: string;
+  statusCode?: number;
   diagnosticCategory?: string;
   remediation?: string;
   databaseReset?: boolean;
@@ -787,6 +788,7 @@ export async function deleteAllTransactionsFromSupabase(options?: {
         status: 'FAILED',
         error: e?.message || 'Gagal memproses reset di server gateway.',
         errorCode: e?.errorCode,
+        statusCode: e?.status,
         diagnosticCategory: e?.diagnosticCategory,
         remediation: e?.remediation,
         databaseReset: false

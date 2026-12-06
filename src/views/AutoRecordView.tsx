@@ -170,6 +170,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
 
   // Modal Reset Transaksi & Nomor Berkas
   const [isResetModalOpen, setIsResetModalOpen] = useState<boolean>(false);
+  const [autoResetPin, setAutoResetPin] = useState<string>('');
   const [isResettingTransactions, setIsResettingTransactions] = useState<boolean>(false);
   const [resetFeedback, setResetFeedback] = useState<{ type: 'success' | 'error' | 'warning'; message: string; recoveryProcedure?: string } | null>(null);
 
@@ -177,7 +178,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
     setIsResettingTransactions(true);
     setResetFeedback(null);
     try {
-      const res = await resetAllTransactions({ clearDrive: false, zeroAccounts: true });
+      const res = await resetAllTransactions({ pin: autoResetPin, clearDrive: false, zeroAccounts: true });
 
       // Fail-closed guard: jika status FAILED atau bukan sukses dan bukan partial
       if (res.status === 'FAILED' || (!res.success && res.status !== 'PARTIAL_FAILURE')) {
@@ -189,6 +190,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
       }
 
       // Jika database berhasil di-reset (SUCCESS maupun PARTIAL_FAILURE)
+      setAutoResetPin('');
       setSeqNumber(1);
       setNomorBerkas(generateFileCode(1));
       setSpreadsheetRows([]);
@@ -3123,6 +3125,22 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                   </div>
                 </li>
               </ul>
+            </div>
+
+            {/* Input PIN Otorisasi Server */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                PIN Otorisasi Reset (`SPECTRA_RESET_PIN` Server):
+              </label>
+              <input
+                type="password"
+                maxLength={16}
+                disabled={isResettingTransactions}
+                value={autoResetPin}
+                onChange={(e) => setAutoResetPin(e.target.value)}
+                placeholder="Masukkan PIN Reset Production (4-16 karakter)"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-center bg-white focus:outline-none focus:border-rose-500"
+              />
             </div>
 
             {/* Feedback / Alert */}
