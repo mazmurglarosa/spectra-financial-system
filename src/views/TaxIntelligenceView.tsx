@@ -540,9 +540,12 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
               </div>
               <div className="text-[10px] text-slate-500">{taxEngine.scheduler.weeklyTaxFxSourceNote}</div>
               {syncRuns.length > 0 && (
-                <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-600 space-y-0.5 max-h-20 overflow-y-auto">
-                  {syncRuns.slice(0, 4).map(sr => (
-                    <div key={sr.id}>• [{sr.run_type}] {sr.kmk_or_ref_number || sr.status} — {String(sr.created_at).slice(0, 16)}</div>
+                <div className="pt-1 border-t border-slate-100 text-[10px] text-slate-600 space-y-0.5 max-h-24 overflow-y-auto">
+                  {syncRuns.slice(0, 5).map(sr => (
+                    <div key={sr.id}>
+                      • [{sr.run_type}] <strong>{sr.status}</strong> — {sr.kmk_or_ref_number || '-'} ({sr.executed_by === 'vercel_cron_scheduler' ? 'Cron Terjadwal' : sr.executed_by || 'Manual'}, {String(sr.created_at).slice(0, 16)})
+                      {sr.error_detail ? <span className="text-rose-600"> — {sr.error_detail}</span> : null}
+                    </div>
                   ))}
                 </div>
               )}
@@ -581,15 +584,25 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
                         <div className="text-slate-500">{ref.originCountryScope}</div>
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono">
-                        {ref.beaMasukRatePercent}%
+                        {ref.beaMasukStatus === 'UNVERIFIED' && ref.beaMasukRatePercent === 0 && ref.id.startsWith('jdih-')
+                          ? 'N/A'
+                          : `${ref.beaMasukRatePercent}%`}
                         <div className="text-[9px] text-slate-500">{TAX_TREATMENT_LABELS[ref.beaMasukStatus].split(' ')[0]}</div>
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono">
-                        {ref.ppnLegalRatePercent}% × {ref.ppnDppFactor === 1 ? '1' : '11/12'} ={' '}
-                        <strong>{ref.ppnEffectiveRatePercent}%</strong>
+                        {ref.ppnStatus === 'UNVERIFIED' && ref.ppnLegalRatePercent === 0 && ref.id.startsWith('jdih-')
+                          ? 'N/A (Belum diisi)'
+                          : (
+                            <>
+                              {ref.ppnLegalRatePercent}% × {ref.ppnDppFactor === 1 ? '1' : '11/12'} ={' '}
+                              <strong>{ref.ppnEffectiveRatePercent}%</strong>
+                            </>
+                          )}
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono">
-                        {ref.pph22WithApiRatePercent}% / {ref.pph22NonApiRatePercent}%
+                        {ref.pph22Status === 'UNVERIFIED' && ref.pph22WithApiRatePercent === 0 && ref.id.startsWith('jdih-')
+                          ? 'N/A'
+                          : `${ref.pph22WithApiRatePercent}% / ${ref.pph22NonApiRatePercent}%`}
                       </td>
                       <td className="py-2.5 pr-3 text-[11px]">
                         <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${ref.referenceStatus === 'VERIFIED_ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>

@@ -26,12 +26,38 @@ function getBlockedProductionFolderIds(): Set<string> {
   return blocked;
 }
 
-// Allowlisted MIME Types
+// Allowlisted MIME Types for transactional files
 const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
   'application/pdf'
+]);
+
+const ALLOWED_MIGRATION_CATEGORIES = new Set([
+  'data_web',
+  'template',
+  'data_migrasi',
+  'arsip_laporan',
+  'backups'
+]);
+
+const ALLOWED_MIGRATION_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/svg+xml',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+  'application/pdf',
+  'application/json',
+  'text/plain',
+  'text/csv',
+  'text/markdown',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/javascript',
+  'text/javascript'
 ]);
 
 export interface DriveUploadBackendPayload {
@@ -73,10 +99,21 @@ export default async function handler(req: any, res: any) {
 
   const { supabase, dbUser } = auth;
 
-  // 2. Rate Limiting terpusat (20 request / menit)
+  const body = req.body || {};
+  const actionType = body.action === 'UPLOAD_MIGRATION_ASSET' ? 'UPLOAD_MIGRATION_ASSET' : 'UPLOAD_FILE';
+  const isMigrationAction = actionType === 'UPLOAD_MIGRATION_ASSET';
+
+  if (isMigrationAction && dbUser.role !== 'admin') {
+    return res.status(403).json({
+      success: false,
+      error: 'Otorisasi ditolak: Unggah aset migrasi hanya diizinkan untuk Administrator.'
+    });
+  }
+
+  // 2. Rate Limiting terpusat (20 upload/menit reguler; 60/menit untuk batch migrasi admin)
   const clientIp = getClientIp(req);
   const rateKey = `drive_upload_${dbUser.id || clientIp}`;
-  const rateCheck = await checkRateLimitCentralized(rateKey, 20, 60 * 1000, supabase);
+  const rateCheck = await checkRateLimitCentralized(rateKey, isMigrationAction ? 60 : 20, 60 * 1000, supabase);
   if (!rateCheck.allowed) {
     return res.status(429).json({
       success: false,
@@ -85,8 +122,7 @@ export default async function handler(req: any, res: any) {
   }
 
   // 3. Validasi Body & Payload
-  const body = req.body || {};
-  const { fileName, mimeType, base64, folderId, folderKey, documentCode, title, uploadedBy } = body;
+  const { fileName, mimeType, base64, folderId, folderKey, subfolder, sha256, documentCode, title, uploadedBy } = body;
 
   if (!fileName || typeof fileName !== 'string' || fileName.trim().length === 0) {
     return res.status(400).json({ success: false, error: 'Parameter fileName wajib berupa string valid.' });
@@ -95,7 +131,21 @@ export default async function handler(req: any, res: any) {
   const cleanFileName = fileName.replace(/[/\\?%*:|"<>]/g, '_').replace(/^\.+/, '_').trim().slice(0, 255);
   const normalizedMime = typeof mimeType === 'string' ? mimeType.toLowerCase().trim() : '';
 
-  if (!normalizedMime || !ALLOWED_MIME_TYPES.has(normalizedMime)) {
+  if (isMigrationAction) {
+    const migCat = String(folderKey || '').toLowerCase().trim();
+    if (!ALLOWED_MIGRATION_CATEGORIES.has(migCat)) {
+      return res.status(400).json({
+        success: false,
+        error: 'folderKey migrasi tidak valid (gunakan data_web, template, data_migrasi, arsip_laporan, atau backups).'
+      });
+    }
+    if (!normalizedMime || !ALLOWED_MIGRATION_MIMES.has(normalizedMime)) {
+      return res.status(400).json({
+        success: false,
+        error: `MIME type aset migrasi "${mimeType}" tidak diizinkan.`
+      });
+    }
+  } else if (!normalizedMime || !ALLOWED_MIME_TYPES.has(normalizedMime)) {
     return res.status(400).json({
       success: false,
       error: `Tipe berkas ${mimeType} tidak didukung. SPECTRA hanya mendukung JPG, PNG, WebP, dan PDF.`
@@ -119,21 +169,23 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  // Validasi Magic Bytes berkas (mencegah upload HTML/script/corrupt berkedok mime aman)
-  const headBuf = Buffer.from(cleanBase64.slice(0, 32), 'base64');
-  const isJpeg = headBuf.length >= 3 && headBuf[0] === 0xff && headBuf[1] === 0xd8 && headBuf[2] === 0xff;
-  const isPng = headBuf.length >= 4 && headBuf[0] === 0x89 && headBuf[1] === 0x50 && headBuf[2] === 0x4e && headBuf[3] === 0x47;
-  const isWebp =
-    headBuf.length >= 12 &&
-    headBuf[0] === 0x52 && headBuf[1] === 0x49 && headBuf[2] === 0x46 && headBuf[3] === 0x46 &&
-    headBuf[8] === 0x57 && headBuf[9] === 0x45 && headBuf[10] === 0x42 && headBuf[11] === 0x50;
-  const isPdf = headBuf.length >= 4 && headBuf[0] === 0x25 && headBuf[1] === 0x50 && headBuf[2] === 0x44 && headBuf[3] === 0x46;
+  // Validasi Magic Bytes berkas untuk UPLOAD_FILE transaksional
+  if (!isMigrationAction) {
+    const headBuf = Buffer.from(cleanBase64.slice(0, 32), 'base64');
+    const isJpeg = headBuf.length >= 3 && headBuf[0] === 0xff && headBuf[1] === 0xd8 && headBuf[2] === 0xff;
+    const isPng = headBuf.length >= 4 && headBuf[0] === 0x89 && headBuf[1] === 0x50 && headBuf[2] === 0x4e && headBuf[3] === 0x47;
+    const isWebp =
+      headBuf.length >= 12 &&
+      headBuf[0] === 0x52 && headBuf[1] === 0x49 && headBuf[2] === 0x46 && headBuf[3] === 0x46 &&
+      headBuf[8] === 0x57 && headBuf[9] === 0x45 && headBuf[10] === 0x42 && headBuf[11] === 0x50;
+    const isPdf = headBuf.length >= 4 && headBuf[0] === 0x25 && headBuf[1] === 0x50 && headBuf[2] === 0x44 && headBuf[3] === 0x46;
 
-  if (!headBuf.length || (!isJpeg && !isPng && !isWebp && !isPdf)) {
-    return res.status(400).json({
-      success: false,
-      error: 'Signature biner berkas tidak valid atau berkas rusak. Hanya JPG, PNG, WebP, dan PDF yang diizinkan.'
-    });
+    if (!headBuf.length || (!isJpeg && !isPng && !isWebp && !isPdf)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Signature biner berkas tidak valid atau berkas rusak. Hanya JPG, PNG, WebP, dan PDF yang diizinkan.'
+      });
+    }
   }
 
   // 4. Deteksi Isolasi Lingkungan Server & Konfigurasi Bot Terautentikasi
@@ -235,25 +287,47 @@ export default async function handler(req: any, res: any) {
     }
   }
 
-  // 5. Eksekusi Pengunggahan Server-to-Server Terautentikasi (UPLOAD_FILE + Secret + Nonce + Timestamp + SHA-256)
+  // 5. Eksekusi Pengunggahan Server-to-Server Terautentikasi (UPLOAD_FILE / UPLOAD_MIGRATION_ASSET + SHA-256)
   const binaryBuffer = Buffer.from(cleanBase64, 'base64');
   const payloadSha256 = crypto.createHash('sha256').update(binaryBuffer).digest('hex').toLowerCase();
+  if (typeof sha256 === 'string' && sha256.trim() && sha256.trim().toLowerCase() !== payloadSha256) {
+    return res.status(400).json({
+      success: false,
+      error: 'Checksum SHA-256 payload tidak cocok sebelum diteruskan ke Google Apps Script.'
+    });
+  }
+
+  const safeSubfolder =
+    typeof subfolder === 'string'
+      ? subfolder.replace(/\.\./g, '').replace(/[?%*:|"<>]/g, '_').replace(/^\/+|\/+$/g, '').slice(0, 120)
+      : '';
+
+  const actionPayload = isMigrationAction
+    ? {
+        folderKey: String(folderKey || '').toLowerCase().trim(),
+        subfolder: safeSubfolder,
+        fileName: cleanFileName,
+        mimeType: normalizedMime,
+        base64: cleanBase64,
+        sha256: payloadSha256
+      }
+    : {
+        folderKey: normalizedFolderKey,
+        ...(targetFolderId ? { folderId: targetFolderId } : {}),
+        fileName: cleanFileName,
+        mimeType: normalizedMime,
+        base64: cleanBase64,
+        sha256: payloadSha256,
+        documentCode: (documentCode || 'SPECTRA-STORAGE').toString().slice(0, 50),
+        title: (title || cleanFileName).toString().slice(0, 100),
+        uploadedBy: (uploadedBy || dbUser.fullName || dbUser.username || 'SPECTRA Bot').toString().slice(0, 100)
+      };
 
   const uploadResult = await postSpectraBotAction(
     targetWebhookUrl,
     targetBotSecret,
-    'UPLOAD_FILE',
-    {
-      folderKey: normalizedFolderKey,
-      ...(targetFolderId ? { folderId: targetFolderId } : {}),
-      fileName: cleanFileName,
-      mimeType: normalizedMime,
-      base64: cleanBase64,
-      sha256: payloadSha256,
-      documentCode: (documentCode || 'SPECTRA-STORAGE').toString().slice(0, 50),
-      title: (title || cleanFileName).toString().slice(0, 100),
-      uploadedBy: (uploadedBy || dbUser.fullName || dbUser.username || 'SPECTRA Bot').toString().slice(0, 100)
-    },
+    actionType,
+    actionPayload,
     28000
   );
 
@@ -284,9 +358,11 @@ export default async function handler(req: any, res: any) {
 
   return res.status(200).json({
     success: true,
+    action: actionType,
+    skipped: Boolean(botData.skipped),
     fileId,
     sha256: payloadSha256,
-    folderKey: normalizedFolderKey,
+    folderKey: isMigrationAction ? String(folderKey || '').toLowerCase().trim() : normalizedFolderKey,
     directUrl: `https://lh3.googleusercontent.com/d/${fileId}`,
     viewUrl: botData.viewUrl || `https://drive.google.com/file/d/${fileId}/view`,
     fileName: botData.fileName || cleanFileName,

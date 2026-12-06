@@ -119,6 +119,26 @@ export async function runOfficialTaxSync(params: {
       errorDetail = `HTTP ${resp.status} dari ${targetUrl}`;
     } else {
       const html = await resp.text();
+      // Ambil run sukses terakhir untuk deteksi duplikasi pemeriksaan (tidak menduplikasi status pending)
+      const { data: prevRun } = await params.supabase
+        .from('procurement_tax_sync_runs')
+        .select('kmk_or_ref_number, status')
+        .eq('run_type', params.runType)
+        .in('status', ['SUCCESS_PENDING_APPROVAL', 'VERIFIED_NO_CHANGE'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      // Tandai referensi kedaluwarsa (`effective_until < hari ini`) tanpa menyentuh snapshot proyek historis
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const { data: expiredRows } = await params.supabase
+        .from('procurement_tax_references')
+        .update({ ref_status: 'EXPIRED', updated_at: new Date().toISOString() })
+        .eq('ref_status', 'VERIFIED_ACTIVE')
+        .lt('effective_until', todayIso)
+        .select('id');
+      const expiredMarkedCount = Array.isArray(expiredRows) ? expiredRows.length : 0;
+
       if (params.runType === 'WEEKLY_TAX_FX') {
         const parsed = parseKemenkeuKursPajakHtml(html);
         if (!parsed) {
@@ -126,20 +146,28 @@ export async function runOfficialTaxSync(params: {
           errorDetail = 'Struktur HTML Kurs Pajak Kemenkeu tidak memuat KMK & nilai USD yang valid.';
         } else {
           kmkOrRefNumber = parsed.kmkNumber;
-          extractedPayload = parsed;
-          status = 'SUCCESS_PENDING_APPROVAL';
+          const unchanged = Boolean(prevRun?.kmk_or_ref_number && prevRun.kmk_or_ref_number === parsed.kmkNumber);
+          extractedPayload = {
+            ...parsed,
+            duplicateOfLastRun: unchanged,
+            expiredMarkedCount
+          };
+          status = unchanged ? 'VERIFIED_NO_CHANGE' : 'SUCCESS_PENDING_APPROVAL';
         }
       } else {
         const matchedRegs = parseKemenkeuRegulationFeedHtml(html);
-        kmkOrRefNumber = matchedRegs[0]?.number || `JDIH-CHECK-${new Date().toISOString().slice(0, 10)}`;
+        kmkOrRefNumber = matchedRegs[0]?.number || `JDIH-CHECK-${todayIso}`;
+        const unchanged = Boolean(prevRun?.kmk_or_ref_number && prevRun.kmk_or_ref_number === kmkOrRefNumber);
         extractedPayload = {
           sourceReachable: true,
           matchedCount: matchedRegs.length,
           regulationsMatched: matchedRegs,
+          duplicateOfLastRun: unchanged,
+          expiredMarkedCount,
           checkedAt: new Date().toISOString(),
           autoActivationAllowed: false
         };
-        status = matchedRegs.length > 0 ? 'SUCCESS_PENDING_APPROVAL' : 'VERIFIED_NO_CHANGE';
+        status = matchedRegs.length > 0 && !unchanged ? 'SUCCESS_PENDING_APPROVAL' : 'VERIFIED_NO_CHANGE';
 
         // Simpan kandidat perubahan regulasi ke procurement_tax_references sebagai draft
         // dengan tarif NULL & ref_status = 'PENDING_CFO_APPROVAL' (wajib tinjauan ApU -> CFO, tidak pernah 0% diam-diam)
