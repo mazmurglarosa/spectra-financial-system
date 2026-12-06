@@ -635,6 +635,56 @@ export function createDemoProcurementState(): ProcurementWorkspaceState {
   };
 }
 
+export function normalizeProcurementProject(raw: any): ProcurementProject {
+  const nowIso = new Date().toISOString();
+  const inv = raw?.invoice && typeof raw.invoice === 'object'
+    ? { ...raw.invoice, payments: Array.isArray(raw.invoice.payments) ? raw.invoice.payments : [] }
+    : null;
+  return {
+    id: String(raw?.id || ''),
+    projectNumber: String(raw?.projectNumber || ''),
+    title: String(raw?.title || ''),
+    currentStage: raw?.currentStage || 'A.1',
+    purchaseScope: raw?.purchaseScope === 'IMPORT' ? 'IMPORT' : 'DOMESTIC',
+    customerName: String(raw?.customerName || ''),
+    customerType: raw?.customerType || 'PRIVATE',
+    customerAddress: String(raw?.customerAddress || ''),
+    supplierName: String(raw?.supplierName || ''),
+    originCountry: String(raw?.originCountry || 'ID'),
+    supplierCountry: String(raw?.supplierCountry || 'ID'),
+    currency: String(raw?.currency || 'IDR'),
+    exchangeRateIdr: Number(raw?.exchangeRateIdr) || 1,
+    items: Array.isArray(raw?.items) ? raw.items : [],
+    estimatedContractExclPpnIdr: Number(raw?.estimatedContractExclPpnIdr) || 0,
+    estimatedPurchaseIdr: Number(raw?.estimatedPurchaseIdr) || 0,
+    estimatedFreightInsuranceIdr: Number(raw?.estimatedFreightInsuranceIdr) || 0,
+    estimatedDutyIdr: Number(raw?.estimatedDutyIdr) || 0,
+    estimatedTaxesIdr: Number(raw?.estimatedTaxesIdr) || 0,
+    estimatedCreditableTaxIdr: Number(raw?.estimatedCreditableTaxIdr) || 0,
+    estimatedCapitalNeedIdr: Number(raw?.estimatedCapitalNeedIdr) || 0,
+    estimatedHppIdr: Number(raw?.estimatedHppIdr) || 0,
+    estimatedLockedAt: raw?.estimatedLockedAt,
+    actualPurchaseIdr: Number(raw?.actualPurchaseIdr) || 0,
+    actualFreightInsuranceIdr: Number(raw?.actualFreightInsuranceIdr) || 0,
+    actualDutyIdr: Number(raw?.actualDutyIdr) || 0,
+    actualCreditableTaxIdr: Number(raw?.actualCreditableTaxIdr) || 0,
+    actualNonCreditableTaxIdr: Number(raw?.actualNonCreditableTaxIdr) || 0,
+    actualRevenueExclPpnIdr: Number(raw?.actualRevenueExclPpnIdr) || 0,
+    additionalCosts: Array.isArray(raw?.additionalCosts) ? raw.additionalCosts : [],
+    shipments: Array.isArray(raw?.shipments) ? raw.shipments : [],
+    invoice: inv,
+    handoverStatus: raw?.handoverStatus === 'ISSUED_ARCHIVED' ? 'ISSUED_ARCHIVED' : 'PENDING',
+    handoverDetails: raw?.handoverDetails,
+    approvals: Array.isArray(raw?.approvals) ? raw.approvals : [],
+    revisions: Array.isArray(raw?.revisions) ? raw.revisions : [],
+    issuedForms: Array.isArray(raw?.issuedForms) ? raw.issuedForms : [],
+    linkedJournalTransactionIds: Array.isArray(raw?.linkedJournalTransactionIds) ? raw.linkedJournalTransactionIds : [],
+    sourceDocumentFingerprints: Array.isArray(raw?.sourceDocumentFingerprints) ? raw.sourceDocumentFingerprints : [],
+    createdAt: raw?.createdAt || nowIso,
+    updatedAt: raw?.updatedAt || nowIso
+  };
+}
+
 export function loadProcurementWorkspace(isDemo = isDemoModeActive()): ProcurementWorkspaceState {
   const key = getProcurementStorageKey(isDemo);
   if (typeof localStorage === 'undefined') {
@@ -648,7 +698,7 @@ export function loadProcurementWorkspace(isDemo = isDemoModeActive()): Procureme
         return {
           ...createEmptyProcurementState(),
           ...parsed,
-          projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+          projects: Array.isArray(parsed.projects) ? parsed.projects.map(normalizeProcurementProject) : [],
           warehouses: Array.isArray(parsed.warehouses) ? parsed.warehouses : [],
           warehouseStocks: Array.isArray(parsed.warehouseStocks) ? parsed.warehouseStocks : [],
           transfers: Array.isArray(parsed.transfers) ? parsed.transfers : [],
@@ -1503,13 +1553,13 @@ export async function syncProcurementFromServer(isDemo = isDemoModeActive()): Pr
     return { workspace: local, taxReferences: [], taxSyncRuns: [], serverSynced: false };
   }
   try {
-    const res = await callFinancialGateway('/api/financial/procurement', { method: 'GET' });
+    const res = await callFinancialGateway(`/api/financial/procurement?_ts=${Date.now()}`, { method: 'GET', cache: 'no-store' });
     if (!res?.success) {
       return { workspace: local, taxReferences: [], taxSyncRuns: [], serverSynced: false, error: res?.error };
     }
     const merged: ProcurementWorkspaceState = {
       ...local,
-      projects: Array.isArray(res.projects) ? res.projects : local.projects,
+      projects: Array.isArray(res.projects) ? res.projects.map(normalizeProcurementProject) : local.projects,
       warehouses: Array.isArray(res.warehouses) ? res.warehouses : local.warehouses,
       warehouseStocks: Array.isArray(res.warehouseStocks) ? res.warehouseStocks : local.warehouseStocks,
       transfers: Array.isArray(res.transfers) ? res.transfers : local.transfers,

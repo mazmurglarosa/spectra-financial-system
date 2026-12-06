@@ -153,6 +153,7 @@ export default async function handler(req: any, res: any) {
   const method = req.method?.toUpperCase();
 
   if (method === 'GET') {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     try {
       const [whRes, prjRes, stkRes, trRes, linkRes, taxRefRes, taxRunRes] = await Promise.all([
         supabase.from('procurement_warehouses').select('*').order('code'),
