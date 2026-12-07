@@ -63,49 +63,52 @@ export const PsakReportView: React.FC<{
       {/* Top Banner & Action Controls (no-print) */}
       <div className="no-print flex flex-col gap-4">
         {/* Compliance / Info Header */}
-        <div className="bg-white text-slate-800 p-5 md:p-6 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="bg-white text-slate-800 p-4 md:p-6 rounded-xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="p-2.5 bg-sky-50 border border-sky-100 rounded-xl text-[#0284c7] shrink-0">
-              <Award className="w-6 h-6" />
+            <div className="p-2.5 bg-sky-50 border border-sky-100 rounded-xl text-sky-700 shrink-0">
+              <Award className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-black tracking-tight text-slate-900">Laporan Keuangan Standar Publik / PSAK Resmi</h1>
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Laporan Keuangan Standar Publik / PSAK</h1>
               </div>
               <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
-                Disusun otomatis secara bilingual (Indonesia - Inggris) dengan nomor catatan atas laporan keuangan (CALK), komparasi tahun buku berjalan & sebelumnya, serta lembar tanda tangan otentik Direksi sesuai standar laporan keuangan publik.
+                Laporan bilingual (Indonesia - Inggris) dengan nomor catatan atas laporan keuangan (CALK), komparasi tahun buku, serta lembar otorisasi Direksi.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 w-full md:w-auto">
             <button
+              type="button"
               onClick={handlePrint}
-              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 bg-[#0a192f] hover:bg-[#11243e] text-white rounded-xl text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="flex-1 md:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-[#0a192f] hover:bg-[#11243e] text-white rounded-lg text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
               title="Unduh file PDF resmi atau cetak langsung"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak / Unduh PDF</span>
+              <span>Cetak / PDF</span>
             </button>
             <button
+              type="button"
               onClick={handleExportExcel}
-              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="flex-1 md:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
               title="Unduh seluruh buku laporan keuangan dalam format Excel"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Unduh Excel (.xlsx)</span>
+              <span>Unduh Excel</span>
             </button>
           </div>
         </div>
 
         {/* Tab & Filter Selection Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200/90 shadow-xs">
+          <div className="flex flex-wrap items-center gap-1.5 w-full">
             <button
+              type="button"
               onClick={() => setActiveSubTab('all')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
                 activeSubTab === 'all'
-                  ? 'bg-[#0284c7] text-white shadow-xs'
+                  ? 'bg-sky-700 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -114,10 +117,11 @@ export const PsakReportView: React.FC<{
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubTab('balance-sheet')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
                 activeSubTab === 'balance-sheet'
-                  ? 'bg-[#0284c7] text-white shadow-xs'
+                  ? 'bg-sky-700 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -126,10 +130,11 @@ export const PsakReportView: React.FC<{
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubTab('income')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
                 activeSubTab === 'income'
-                  ? 'bg-[#0284c7] text-white shadow-xs'
+                  ? 'bg-sky-700 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -138,10 +143,11 @@ export const PsakReportView: React.FC<{
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveSubTab('equity')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
                 activeSubTab === 'equity'
-                  ? 'bg-[#0284c7] text-white shadow-xs'
+                  ? 'bg-sky-700 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >

@@ -793,8 +793,8 @@ export const FinancialTrendsChart: React.FC<FinancialTrendsChartProps> = ({
         </div>
       </div>
 
-      {/* 5. Interactive Line Selection Chips (Positioned underneath chart per Reference Mockup) */}
-      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 overflow-x-auto touch-scroll-x no-scrollbar pb-1">
+      {/* 5. Interactive Line Selection Chips */}
+      <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1">
         {FINANCIAL_METRIC_CONFIG.map(metric => {
           const isSelected = !!visibleLines[metric.id];
           const val = latestValues[metric.id as keyof typeof latestValues] || 0;

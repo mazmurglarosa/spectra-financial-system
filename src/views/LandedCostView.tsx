@@ -203,29 +203,30 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5">
+    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-5">
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 text-amber-700 uppercase tracking-wider font-bold">
               <Calculator className="w-3.5 h-3.5" />
-              <span>KALKULATOR HARGA &amp; PAJAK (SMART LANDED COST)</span>
+              <span>Kalkulator Harga &amp; Pajak</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-              <ShieldCheck className="w-3 h-3 text-emerald-600" />
-              <span>INDEPENDEN — TIDAK MEMENGARUHI PEMBUKUAN ATAU STOK</span>
+            <span className="text-slate-300">•</span>
+            <span className="inline-flex items-center gap-1 text-emerald-700">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Simulasi Independen (Non-Jurnal)</span>
             </span>
           </div>
-          <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-            Simulasi Harga Domestik &amp; Impor (Tanpa Wajib Pelanggan / Persetujuan)
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+            Simulasi Harga Domestik &amp; Impor (Smart Landed Cost)
           </h1>
           <p className="text-xs text-slate-500">
-            Mendukung Pembelian Dalam Negeri (bebas bea/pungutan impor) &amp; Luar Negeri, lookup Tax Engine fail-closed, 3 metode input, serta opsi Lanjutkan ke Pembelian (A.2).
+            Kalkulasi HPP pembelian lokal &amp; impor dengan tarif Tax Engine serta opsi lanjutkan ke Pengadaan (A.2).
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -233,14 +234,14 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
               setScenario(resetScen);
               saveLandedCostScenario(resetScen, isDemoMode);
             }}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+            className="min-h-[38px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer transition-colors"
           >
             Reset Contoh Simulasi
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[38px] px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Ekspor CSV</span>
@@ -248,7 +249,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
           <button
             type="button"
             onClick={handleContinueToProcurement}
-            className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
             <span>Lanjutkan ke Pembelian</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -257,38 +258,40 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
       </div>
 
       {/* Switch Kondisi, Mode & Metode Input */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-500">Kondisi:</span>
+          <span className="font-semibold text-slate-500">Kondisi:</span>
           <button
             type="button"
             onClick={() => updateScenario({ purchaseScope: 'DOMESTIC', currency: 'IDR', exchangeRateToIdr: 1, selectedTaxRefIdOrHsCode: 'LOCAL-PKP' })}
-            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${scenario.purchaseScope === 'DOMESTIC' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`}
+            className={`min-h-[38px] px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${scenario.purchaseScope === 'DOMESTIC' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
           >
             Pembelian Dalam Negeri (Lokal)
           </button>
           <button
             type="button"
             onClick={() => updateScenario({ purchaseScope: 'IMPORT', currency: scenario.currency === 'IDR' ? 'USD' : scenario.currency, exchangeRateToIdr: scenario.currency === 'IDR' ? 16250 : scenario.exchangeRateToIdr, selectedTaxRefIdOrHsCode: '8481.80.99' })}
-            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${scenario.purchaseScope === 'IMPORT' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}
+            className={`min-h-[38px] px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${scenario.purchaseScope === 'IMPORT' ? 'bg-sky-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
           >
             Pembelian Luar Negeri (Impor)
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2 min-w-0">
           <select
+            aria-label="Mode kalkulasi harga dan pajak"
             value={scenario.calculationMode}
             onChange={e => updateScenario({ calculationMode: e.target.value as CalculatorMode })}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold"
+            className="w-full sm:w-auto min-w-0 min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-800 bg-white"
           >
             <option value="TOTAL_IMPORT_COST">Mode: Biaya Total Impor / HPP</option>
             <option value="PRICE_TAX">Mode: Cek Harga &amp; Pajak Saja</option>
           </select>
           <select
+            aria-label="Metode input item kalkulator"
             value={scenario.inputMethod}
             onChange={e => updateScenario({ inputMethod: e.target.value as CalculatorInputMethod })}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold"
+            className="w-full sm:w-auto min-w-0 min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-800 bg-white"
           >
             <option value="MANUAL">Input: Manual</option>
             <option value="SMART_LINK">Input: Smart Product Link</option>
@@ -304,29 +307,29 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
       )}
 
       {scenario.inputMethod === 'SMART_LINK' && (
-        <div className="bg-white rounded-2xl border border-indigo-200 p-4 flex flex-col sm:flex-row gap-2 text-xs">
+        <div className="bg-white rounded-xl border border-sky-200 p-3.5 sm:p-4 flex flex-col sm:flex-row gap-2 text-xs">
           <input
             value={smartLinkInput}
             onChange={e => setSmartLinkInput(e.target.value)}
             placeholder="Tempel tautan produk / marketplace / katalog (mis. https://supplier.example/industrial-valve?price=95&qty=10)"
-            className="flex-1 px-3 py-2 rounded-xl border border-slate-200"
+            className="flex-1 min-w-0 min-h-[40px] px-3 py-2 rounded-lg border border-slate-200"
           />
-          <button type="button" onClick={handleApplySmartLink} className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer">
+          <button type="button" onClick={handleApplySmartLink} className="min-h-[40px] px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer shrink-0">
             Ekstrak Hint Link
           </button>
         </div>
       )}
 
       {scenario.inputMethod === 'AI_QUOTATION' && (
-        <div className="bg-white rounded-2xl border border-amber-200 p-4 space-y-2 text-xs">
+        <div className="bg-white rounded-xl border border-amber-200 p-3.5 sm:p-4 space-y-2 text-xs">
           <textarea
             rows={2}
             value={quoteInput}
             onChange={e => setQuoteInput(e.target.value)}
             placeholder="Tempel daftar item quotation (baris: Nama Barang, Qty, Harga Satuan)"
-            className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono"
           />
-          <button type="button" onClick={handleApplyQuotationText} className="px-4 py-1.5 rounded-xl bg-amber-600 text-white font-bold cursor-pointer">
+          <button type="button" onClick={handleApplyQuotationText} className="min-h-[38px] px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer">
             Muat Quotation (0 Kuota Groq AI)
           </button>
         </div>
@@ -334,7 +337,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
 
       {/* Parameter & Output Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3 text-xs">
+        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3 text-xs min-w-0">
           <h2 className="text-sm font-bold text-slate-900">
             {scenario.purchaseScope === 'DOMESTIC' ? 'Parameter Pembelian Dalam Negeri' : 'Parameter Kurs, Bea & Logistik Impor'}
           </h2>
@@ -629,23 +632,117 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          {/* Mobile & Tablet SKU Card List (<1024px) */}
+          <div className="lg:hidden space-y-2.5">
+            {(result.calculationBlocked ? scenario.items.map(it => ({ ...it, landedUnitCostIdr: 0, unitGrossMarginIdr: 0, grossMarginPercent: null })) : result.items).map((row, idx) => (
+              <div key={`m-sku-${row.id}`} className="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50/40">
+                <div className="flex items-start justify-between gap-2">
+                  <input
+                    type="text"
+                    aria-label={`Nama SKU baris ${idx + 1}`}
+                    value={row.name}
+                    onChange={e => {
+                      const next = [...scenario.items];
+                      next[idx] = { ...next[idx], name: e.target.value };
+                      updateScenario({ items: next });
+                    }}
+                    className="flex-1 min-w-0 font-semibold text-xs text-slate-900 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                  />
+                  {scenario.items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => updateScenario({ items: scenario.items.filter(x => x.id !== row.id) })}
+                      aria-label={`Hapus baris item ${row.name || row.sku || row.id}`}
+                      title="Hapus Baris Item"
+                      className="w-9 h-9 min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  <div>
+                    <label className="text-slate-500 block mb-0.5">Qty</label>
+                    <input
+                      type="number"
+                      min="1"
+                      aria-label={`Qty baris ${idx + 1}`}
+                      value={row.qty}
+                      onChange={e => {
+                        const next = [...scenario.items];
+                        next[idx] = { ...next[idx], qty: Number(e.target.value) || 1 };
+                        updateScenario({ items: next });
+                      }}
+                      className="w-full text-right font-mono bg-white rounded-md px-2 py-1 border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-500 block mb-0.5">Harga ({scenario.currency})</label>
+                    <input
+                      type="number"
+                      min="0"
+                      aria-label={`Harga satuan baris ${idx + 1}`}
+                      value={row.fobUnitForeign}
+                      onChange={e => {
+                        const next = [...scenario.items];
+                        next[idx] = { ...next[idx], fobUnitForeign: Number(e.target.value) || 0 };
+                        updateScenario({ items: next });
+                      }}
+                      className="w-full text-right font-mono bg-white rounded-md px-2 py-1 border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-500 block mb-0.5">Target Jual (IDR)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      aria-label={`Target jual baris ${idx + 1}`}
+                      value={row.targetSellingPriceIdr}
+                      onChange={e => {
+                        const next = [...scenario.items];
+                        next[idx] = { ...next[idx], targetSellingPriceIdr: Number(e.target.value) || 0 };
+                        updateScenario({ items: next });
+                      }}
+                      className="w-full text-right font-mono bg-white rounded-md px-2 py-1 border border-slate-200"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200/70 text-[11px]">
+                  <div>
+                    <span className="text-slate-500">HPP / Unit: </span>
+                    <span className="font-mono font-bold text-emerald-700 tabular-nums">
+                      {result.calculationBlocked ? 'BLOCKED' : formatRupiah(row.landedUnitCostIdr)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Margin: </span>
+                    <span className={`font-mono font-bold tabular-nums ${row.unitGrossMarginIdr >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                      {row.grossMarginPercent === null ? 'N/A' : `${row.grossMarginPercent}%`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop SKU Table (>=1024px) */}
+          <div className="hidden lg:block overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                  <th className="py-2 px-3">SKU &amp; Nama</th>
-                  <th className="py-2 px-3 text-right">Qty</th>
-                  <th className="py-2 px-3 text-right">Harga ({scenario.currency})</th>
-                  <th className="py-2 px-3 text-right">Landed HPP / Unit</th>
-                  <th className="py-2 px-3 text-right">Target Jual (Opsional)</th>
-                  <th className="py-2 px-3 text-right">Margin</th>
-                  <th className="py-2 px-2"></th>
+                  <th className="py-2 px-2">SKU &amp; Nama</th>
+                  <th className="py-2 px-1.5 text-right w-14">Qty</th>
+                  <th className="py-2 px-1.5 text-right w-20">Harga ({scenario.currency})</th>
+                  <th className="py-2 px-2 text-right">HPP / Unit</th>
+                  <th className="py-2 px-1.5 text-right w-24">Target Jual</th>
+                  <th className="py-2 px-2 text-right">Margin</th>
+                  <th className="py-2 px-1.5 w-10"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {(result.calculationBlocked ? scenario.items.map(it => ({ ...it, landedUnitCostIdr: 0, unitGrossMarginIdr: 0, grossMarginPercent: null })) : result.items).map((row, idx) => (
                   <tr key={row.id} className="hover:bg-slate-50/70">
-                    <td className="py-2 px-3 min-w-[160px]">
+                    <td className="py-2 px-2 min-w-[130px]">
                       <input
                         type="text"
                         value={row.name}
@@ -654,10 +751,10 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
                           next[idx] = { ...next[idx], name: e.target.value };
                           updateScenario({ items: next });
                         }}
-                        className="w-full font-bold text-slate-800 bg-transparent border-b border-transparent focus:border-slate-300 focus:outline-hidden"
+                        className="w-full min-w-0 font-semibold text-slate-800 bg-transparent border-b border-transparent focus:border-slate-300 focus:outline-hidden"
                       />
                     </td>
-                    <td className="py-2 px-3 text-right">
+                    <td className="py-2 px-1.5 text-right">
                       <input
                         type="number"
                         min="1"
@@ -667,10 +764,10 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
                           next[idx] = { ...next[idx], qty: Number(e.target.value) || 1 };
                           updateScenario({ items: next });
                         }}
-                        className="w-16 text-right font-mono bg-slate-50 rounded px-1.5 py-0.5 border border-slate-200"
+                        className="w-12 text-right font-mono bg-slate-50 rounded px-1 py-0.5 border border-slate-200"
                       />
                     </td>
-                    <td className="py-2 px-3 text-right">
+                    <td className="py-2 px-1.5 text-right">
                       <input
                         type="number"
                         min="0"
@@ -680,13 +777,13 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
                           next[idx] = { ...next[idx], fobUnitForeign: Number(e.target.value) || 0 };
                           updateScenario({ items: next });
                         }}
-                        className="w-20 text-right font-mono bg-slate-50 rounded px-1.5 py-0.5 border border-slate-200"
+                        className="w-16 text-right font-mono bg-slate-50 rounded px-1 py-0.5 border border-slate-200"
                       />
                     </td>
-                    <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700 tabular-nums whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-mono font-bold text-emerald-700 tabular-nums whitespace-nowrap">
                       {result.calculationBlocked ? 'BLOCKED' : formatRupiah(row.landedUnitCostIdr)}
                     </td>
-                    <td className="py-2 px-3 text-right">
+                    <td className="py-2 px-1.5 text-right">
                       <input
                         type="number"
                         min="0"
@@ -696,20 +793,22 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
                           next[idx] = { ...next[idx], targetSellingPriceIdr: Number(e.target.value) || 0 };
                           updateScenario({ items: next });
                         }}
-                        className="w-24 text-right font-mono bg-slate-50 rounded px-1.5 py-0.5 border border-slate-200"
+                        className="w-20 text-right font-mono bg-slate-50 rounded px-1 py-0.5 border border-slate-200"
                       />
                     </td>
-                    <td className="py-2 px-3 text-right font-mono font-bold tabular-nums whitespace-nowrap">
+                    <td className="py-2 px-2 text-right font-mono font-bold tabular-nums whitespace-nowrap">
                       <span className={row.unitGrossMarginIdr >= 0 ? 'text-emerald-700' : 'text-rose-600'}>
                         {row.grossMarginPercent === null ? 'N/A' : `${row.grossMarginPercent}%`}
                       </span>
                     </td>
-                    <td className="py-2 px-2 text-center">
+                    <td className="py-2 px-1 text-center">
                       {scenario.items.length > 1 && (
                         <button
                           type="button"
                           onClick={() => updateScenario({ items: scenario.items.filter(x => x.id !== row.id) })}
-                          className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                          aria-label={`Hapus baris item ${row.name || row.sku || row.id}`}
+                          title="Hapus Baris Item"
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

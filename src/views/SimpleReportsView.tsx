@@ -74,25 +74,26 @@ export const SimpleReportsView: React.FC<SimpleReportsViewProps> = ({
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
       {/* Top Header Section (no-print) */}
-      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 md:p-6 rounded-2xl border border-slate-200/90 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#0284c7] shrink-0">
-            <FileText className="w-6 h-6" />
+      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 md:p-6 rounded-xl border border-slate-200/90 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-700 shrink-0">
+            <FileText className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black tracking-tight text-slate-900">Laporan Sederhana</h1>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Laporan Sederhana</h1>
             </div>
-            <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
-              Pusat laporan keuangan operasional lengkap: Neraca Saldo, Neraca Lajur 10 Kolom, Laba Rugi, Posisi Keuangan, Perubahan Modal, dan Arus Kas.
+            <p className="text-xs text-slate-500 mt-0.5 max-w-2xl leading-relaxed">
+              Pusat laporan keuangan operasional lengkap: Neraca Saldo, Neraca Lajur, Laba Rugi, Posisi Keuangan, Perubahan Modal, dan Arus Kas.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 w-full md:w-auto">
           <button
+            type="button"
             onClick={() => window.print()}
-            className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 bg-[#0a192f] hover:bg-[#11243e] text-white rounded-xl text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
+            className="flex-1 md:flex-initial min-h-[40px] flex items-center justify-center gap-2 px-4 py-2 bg-[#0a192f] hover:bg-[#11243e] text-white rounded-lg text-xs font-semibold shadow-xs transition-all active:scale-95 cursor-pointer"
             title="Cetak laporan"
           >
             <Printer className="w-4 h-4 text-slate-300" />
@@ -101,14 +102,15 @@ export const SimpleReportsView: React.FC<SimpleReportsViewProps> = ({
         </div>
       </div>
 
-      {/* Tab Selection Bar (Style from Image 2) */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-xs sticky top-4 z-20">
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto">
+      {/* Tab Selection Bar */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200/90 shadow-xs md:sticky md:top-4 z-20">
+        <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll-x no-scrollbar w-full">
           <button
+            type="button"
             onClick={() => handleSelectTab('trial-balance')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
               activeSubTab === 'trial-balance'
-                ? 'bg-[#0284c7] text-white shadow-xs'
+                ? 'bg-sky-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >

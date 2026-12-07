@@ -1280,48 +1280,57 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
         )}
 
         {/* Tab Indicator */}
-        <div className="flex border-t border-slate-800 bg-slate-950/60 overflow-x-auto touch-scroll-x no-scrollbar">
+        <div className="grid grid-cols-3 border-t border-slate-800 bg-slate-950/60">
           <button
             type="button"
             onClick={() => setCurrentStage('tahap1')}
-            className={`flex-1 min-w-[200px] py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-2 transition border-b-2 cursor-pointer ${
+            className={`min-w-0 min-h-[42px] py-2 px-1.5 sm:px-4 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition border-b-2 cursor-pointer ${
               currentStage === 'tahap1'
-                ? 'border-blue-500 text-white bg-slate-800/40'
+                ? 'border-sky-400 text-white bg-slate-800/60'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-              currentStage === 'tahap1' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'
+            <span className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${
+              currentStage === 'tahap1' ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'
             }`}>1</span>
-            <span>Tahap 1: Upload Bukti &amp; POS</span>
+            <span className="truncate">
+              <span className="sm:hidden">Upload &amp; POS</span>
+              <span className="hidden sm:inline">Tahap 1: Upload Bukti &amp; POS</span>
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setCurrentStage('tahap2')}
-            className={`flex-1 min-w-[220px] py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-2 transition border-b-2 cursor-pointer ${
+            className={`min-w-0 min-h-[42px] py-2 px-1.5 sm:px-4 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition border-b-2 cursor-pointer ${
               currentStage === 'tahap2'
-                ? 'border-blue-500 text-white bg-slate-800/40'
+                ? 'border-sky-400 text-white bg-slate-800/60'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-              currentStage === 'tahap2' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'
+            <span className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${
+              currentStage === 'tahap2' ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-400'
             }`}>2</span>
-            <span>Tahap 2: Koreksi &amp; Spreadsheet</span>
+            <span className="truncate">
+              <span className="sm:hidden">Koreksi &amp; Sheet</span>
+              <span className="hidden sm:inline">Tahap 2: Koreksi &amp; Spreadsheet</span>
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setCurrentStage('riwayat')}
-            className={`flex-1 min-w-[220px] py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-2 transition border-b-2 cursor-pointer ${
+            className={`min-w-0 min-h-[42px] py-2 px-1.5 sm:px-4 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition border-b-2 cursor-pointer ${
               currentStage === 'riwayat'
-                ? 'border-blue-500 text-white bg-slate-800/40'
+                ? 'border-sky-400 text-white bg-slate-800/60'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <History className="w-4 h-4 text-slate-400" />
-            <span>Arsip Rekaman Bukti &amp; Transaksi ({unifiedHistoryItems.length})</span>
+            <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
+            <span className="truncate">
+              <span className="sm:hidden">Arsip ({unifiedHistoryItems.length})</span>
+              <span className="hidden sm:inline">Arsip Rekaman Bukti &amp; Transaksi ({unifiedHistoryItems.length})</span>
+            </span>
             {pendingReceipts.length > 0 && (
-              <span className="bg-amber-400/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-full font-mono border border-amber-400/30">
+              <span className="hidden md:inline-block bg-amber-400/20 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-md font-mono border border-amber-400/30 shrink-0">
                 {pendingReceipts.length} Draf
               </span>
             )}
@@ -1742,7 +1751,8 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                               <button
                                 type="button"
                                 onClick={() => setCurrentStage('riwayat')}
-                                className="p-1 hover:bg-slate-100 text-slate-500 hover:text-blue-600 rounded transition cursor-pointer"
+                                aria-label="Lihat detail transaksi"
+                                className="w-8 h-8 inline-flex items-center justify-center hover:bg-slate-100 text-slate-500 hover:text-sky-700 rounded-lg transition cursor-pointer"
                                 title="Lihat Detail Transaksi"
                               >
                                 <Eye className="w-3.5 h-3.5" />

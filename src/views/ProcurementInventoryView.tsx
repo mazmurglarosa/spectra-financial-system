@@ -635,14 +635,15 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
           <p className="text-xs text-slate-500">{activePermissions.note}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
           {isDemoMode && (
-            <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl text-[11px]">
-              <span className="font-bold text-amber-900">Uji Peran Demo:</span>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto min-w-0 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg text-[11px]">
+              <span className="font-semibold text-amber-900 shrink-0">Uji Peran Demo:</span>
               <select
+                aria-label="Pilih peran simulasi demo pengadaan"
                 value={demoRoleOverride}
                 onChange={e => setDemoRoleOverride(e.target.value as BusinessRoleCode)}
-                className="bg-white border border-amber-300 rounded-lg px-2 py-0.5 font-bold text-xs"
+                className="w-full sm:w-auto min-w-0 min-h-[36px] bg-white border border-amber-300 rounded-md px-2.5 py-1 font-semibold text-xs text-slate-900"
               >
                 {(Object.keys(BUSINESS_ROLE_LABELS) as BusinessRoleCode[]).map(rc => (
                   <option key={rc} value={rc}>{BUSINESS_ROLE_LABELS[rc]}</option>
@@ -662,13 +663,14 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
       </div>
 
       {/* Project Selector */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-600">Single Project ID Aktif:</span>
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 w-full sm:w-auto">
+          <span className="font-semibold text-slate-600 shrink-0">Proyek Aktif:</span>
           <select
             value={selectedProject?.id || ''}
             onChange={e => setSelectedProjectId(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50/40 font-bold text-indigo-900"
+            aria-label="Pilih Single Project ID Aktif"
+            className="w-full sm:w-auto sm:max-w-md min-w-0 min-h-[40px] px-3 py-2 rounded-lg border border-sky-300 bg-sky-50/50 font-semibold text-slate-900 truncate"
           >
             {workspace.projects.length === 0 && <option value="">Belum ada proyek</option>}
             {workspace.projects.map(p => (
@@ -740,23 +742,23 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
                   <input type="number" value={newProjBuyEst} onChange={e => setNewProjBuyEst(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
               </div>
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+              <button type="submit" className="w-full min-h-[42px] py-2.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer transition-colors">
                 + Buat Proyek Pengadaan
               </button>
             </form>
 
             {/* Anti-Duplikasi & Jurnal Berbasis Kejadian */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5 text-xs">
-              <h2 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-2.5 text-xs">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Send className="w-4 h-4 text-sky-600" />
                 <span>Integrasi Jurnal Otomatis &amp; Anti-Duplikasi</span>
               </h2>
               <p className="text-[11px] text-slate-500">
                 Masukkan nomor bukti pembayaran (mis. dari Auto Record) untuk mendeteksi duplikasi lintas-modul sebelum membuat draft jurnal.
               </p>
-              <input value={dupProofRef} onChange={e => setDupProofRef(e.target.value)} placeholder="No. Bukti / Ref Pembayaran (mis. BT/0001/26X26)" className="w-full px-3 py-2 rounded-xl border border-slate-200" />
-              <div className="grid grid-cols-2 gap-2">
-                <select value={eventType} onChange={e => setEventType(e.target.value as AccountingEventType)} className="px-2.5 py-2 rounded-xl border border-slate-200">
+              <input value={dupProofRef} onChange={e => setDupProofRef(e.target.value)} placeholder="No. Bukti / Ref Pembayaran (mis. BT/0001/26X26)" className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select value={eventType} onChange={e => setEventType(e.target.value as AccountingEventType)} className="w-full min-h-[40px] px-2.5 py-2 rounded-lg border border-slate-200">
                   <option value="ADVANCE_PURCHASE">Uang Muka Pembelian</option>
                   <option value="GOODS_IN_TRANSIT">Barang Dalam Perjalanan</option>
                   <option value="IMPORT_DUTY_CAPITALIZE">Kapitalisasi Bea Masuk</option>
@@ -765,40 +767,40 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
                   <option value="GOODS_RECEIVED">Barang Diterima</option>
                   <option value="COGS_RECOGNITION">Pengakuan HPP</option>
                 </select>
-                <input type="number" value={eventAmount} onChange={e => setEventAmount(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200" />
+                <input type="number" value={eventAmount} onChange={e => setEventAmount(e.target.value)} className="w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 font-mono tabular-nums" />
               </div>
-              <button type="button" onClick={handleCheckDuplicateAndCreateEventDraft} className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer">
+              <button type="button" onClick={handleCheckDuplicateAndCreateEventDraft} className="w-full min-h-[40px] py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer transition-colors">
                 Cek Duplikasi &amp; Kirim Draft ke Jurnal Otomatis
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-4 min-w-0">
             {selectedProject && (
               <>
-                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs">
+                <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-mono font-bold text-indigo-700">{selectedProject.projectNumber}</span>
-                      <h3 className="text-base font-black text-slate-900">{selectedProject.title}</h3>
+                    <div className="min-w-0">
+                      <span className="font-mono font-bold text-sky-700">{selectedProject.projectNumber}</span>
+                      <h3 className="text-base font-bold text-slate-900">{selectedProject.title}</h3>
                     </div>
-                    <span className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-900 font-black">Tahap: {selectedProject.currentStage}</span>
+                    <span className="px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-sky-900 font-semibold shrink-0">Tahap: {selectedProject.currentStage}</span>
                   </div>
 
                   {/* A.3 Approval Gate (CFO Review & Sole CEO Approval) */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
                     <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <ShieldAlert className="w-4 h-4 text-amber-600" />
+                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
                       <span>Otorisasi Tahap A.3 (`0001-FORM-FNC-003-IX-2026` — Least Privilege)</span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => handleStageApproval('APPROVED', 'CFO')} className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer">
+                      <button type="button" onClick={() => handleStageApproval('APPROVED', 'CFO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer transition-colors">
                         Review &amp; Setujui Finansial (CFO)
                       </button>
-                      <button type="button" onClick={() => handleStageApproval('APPROVED', 'CEO')} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+                      <button type="button" onClick={() => handleStageApproval('APPROVED', 'CEO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer transition-colors">
                         Persetujuan Final CEO (YA)
                       </button>
-                      <button type="button" onClick={() => handleStageApproval('REJECTED_ON_HOLD', 'CEO')} className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">
+                      <button type="button" onClick={() => handleStageApproval('REJECTED_ON_HOLD', 'CEO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer transition-colors">
                         Tolak / Tangguhkan (CEO — TIDAK)
                       </button>
                     </div>

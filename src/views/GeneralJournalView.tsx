@@ -140,7 +140,7 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
       {/* Filter Tabs & Search */}
       <div className="bg-white p-3.5 rounded-xl shadow-xs border border-slate-200 space-y-3">
         {/* Type Filter Buttons */}
-        <div className="flex items-center gap-1.5 border-b border-slate-100 pb-3 text-xs overflow-x-auto touch-scroll-x no-scrollbar whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-3 text-xs">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-2 shrink-0">Tipe:</span>
           {[
             { id: 'all', label: 'Semua Transaksi' },
@@ -203,8 +203,8 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
       </div>
 
       
-      {/* Mobile Card View (sm:hidden) */}
-      <div className="sm:hidden space-y-3">
+      {/* Mobile & Tablet Card View (<1024px) */}
+      <div className="lg:hidden space-y-3">
         {filteredTransactions.length === 0 ? (
           <div className="bg-white rounded-xl p-8 text-center text-xs text-slate-500 border border-slate-200">
             Tidak ada transaksi jurnal yang ditemukan.
@@ -236,21 +236,23 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
                     </span>
                   </div>
 
-                  {/* Actions with touch target >= 40px */}
+                  {/* Actions with touch target >= 36px */}
                   <div className="flex items-center gap-1">
                     <button 
                       type="button"
                       onClick={() => onEditTransaction(trx)}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+                      className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-slate-500 hover:text-sky-700 hover:bg-sky-50 transition cursor-pointer"
                       title="Edit Transaksi"
+                      aria-label={`Edit transaksi ${trx.refNumber}`}
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button 
                       type="button"
                       onClick={() => handleDelete(trx)}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                      className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                       title="Hapus Transaksi"
+                      aria-label={`Hapus transaksi ${trx.refNumber}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -334,8 +336,8 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
         </div>
       </div>
 
-      {/* Desktop Main Journal Table */}
-      <div className="hidden sm:block bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+      {/* Desktop Main Journal Table (>=1024px) */}
+      <div className="hidden lg:block bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto touch-scroll-x">
           <table className="table-accurate text-xs">
             <thead>
@@ -432,7 +434,8 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
                                   type="button"
                                   onClick={() => onEditTransaction(trx)}
                                   title="Edit Transaksi"
-                                  className="text-slate-500 hover:text-blue-600 p-1 rounded cursor-pointer"
+                                  aria-label={`Edit transaksi ${trx.refNumber}`}
+                                  className="w-8 h-8 inline-flex items-center justify-center text-slate-500 hover:text-sky-700 hover:bg-sky-50 rounded-lg cursor-pointer"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
@@ -440,7 +443,8 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
                                   type="button"
                                   onClick={() => handleDelete(trx)}
                                   title="Hapus Transaksi"
-                                  className="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer"
+                                  aria-label={`Hapus transaksi ${trx.refNumber}`}
+                                  className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>

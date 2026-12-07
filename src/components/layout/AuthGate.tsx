@@ -246,8 +246,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
   return (
     <div className="fixed inset-0 z-50 flex flex-col lg:flex-row bg-white overflow-y-auto">
       
-      {/* 1. Left Side: Corporate Hero Banner (65% width) */}
-      <div className="relative w-full lg:w-[65%] min-h-[360px] lg:min-h-screen bg-slate-950 flex flex-col justify-between p-8 sm:p-12 lg:p-16 overflow-hidden">
+      {/* 1. Left Side: Corporate Hero Banner (60% width on desktop, compact crisp banner on mobile) */}
+      <div className="relative w-full lg:w-[58%] min-h-[164px] sm:min-h-[210px] lg:min-h-screen shrink-0 bg-slate-950 flex flex-col justify-between p-5 sm:p-10 lg:p-14 overflow-hidden">
         
         {/* Dynamic Background Photo with interactive framing & crop */}
         <div className="absolute inset-0 overflow-hidden">
@@ -263,7 +263,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
               transform: `scale(${bgZoom / 100})`,
               transformOrigin: `${bgPosX}% ${bgPosY}%`
             }}
-            className="w-full h-full object-cover transition-all duration-300"
+            className="w-full h-full object-cover"
           />
         </div>
         
@@ -271,7 +271,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
         <div className={`absolute inset-0 ${overlayClass}`} />
 
         {/* Top Left: Logo */}
-        <div className="relative z-10 flex items-center">
+        <div className="relative z-10 flex items-center justify-between gap-3">
           <img 
             src={loginLogo} 
             alt="Logo Perusahaan" 
@@ -279,30 +279,33 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
               const target = e.currentTarget;
               if (!target.src.endsWith('/assets/NBE_white.png')) target.src = './assets/NBE_white.png';
             }}
-            style={{ height: `${logoHeight}px`, width: 'auto' }}
-            className="max-w-[240px] object-contain drop-shadow" 
+            style={{ height: `${Math.min(52, logoHeight)}px`, width: 'auto' }}
+            className="max-w-[180px] sm:max-w-[220px] object-contain" 
           />
+          <span className="lg:hidden text-[11px] font-semibold uppercase tracking-wider text-sky-200 bg-slate-900/70 px-2.5 py-1 rounded border border-white/15">
+            SPECTRA Cloud
+          </span>
         </div>
 
         {/* Bottom Left: Corporate Quote / Slogan */}
-        <div className="relative z-10 max-w-xl space-y-3 pt-12">
-          <p className="text-white text-sm sm:text-base lg:text-lg font-medium leading-relaxed opacity-95">
+        <div className="relative z-10 max-w-xl pt-4 sm:pt-8">
+          <p className="text-white text-xs sm:text-base lg:text-lg font-medium leading-relaxed">
             “{loginQuote}”
           </p>
         </div>
 
       </div>
 
-      {/* 2. Right Side: Clean White Login Form Screen (35% width) */}
-      <div className="w-full lg:w-[35%] flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-white min-h-[500px]">
-        <div className="max-w-sm w-full space-y-6 animate-fadeIn">
+      {/* 2. Right Side: Clean White Login Form Screen */}
+      <div className="w-full lg:w-[42%] shrink-0 relative z-10 flex items-center justify-center p-5 sm:p-10 lg:p-12 bg-white">
+        <div className="max-w-sm w-full space-y-5">
           
           {/* Header Title */}
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              {authTab === 'login' ? 'Welcome back' : 'Daftar Akun Baru'}
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              {authTab === 'login' ? 'Masuk ke SPECTRA' : 'Daftar Akun Baru'}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {authTab === 'login' 
                 ? loginSubtitle 
                 : 'Lengkapi formulir di bawah ini untuk mengajukan akses akun ke sistem SPECTRA.'}
@@ -337,22 +340,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                   value={username}
                   onChange={e => setUsername(e.target.value)}
                   placeholder="Username atau ID Korporat" 
-                  className="w-full bg-[#eef4ff] hover:bg-[#e7efff] focus:bg-white border border-blue-200/90 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100 focus:outline-none transition-all font-medium"
+                  className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-100 focus:outline-none transition-colors font-medium"
                 />
               </div>
 
               {/* Field 2: Password */}
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold text-slate-700">
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
                     Password
                   </label>
                   <button 
                     type="button" 
                     onClick={() => alert("Untuk mereset password, silakan hubungi Direktur Utama atau Administrator sistem SPECTRA.")}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-sky-700 hover:text-sky-800 hover:underline cursor-pointer min-h-[32px] px-1"
                   >
-                    Forgot password?
+                    Lupa password?
                   </button>
                 </div>
                 <div className="relative">
@@ -362,12 +365,13 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder="••••••••" 
-                    className="w-full bg-[#eef4ff] hover:bg-[#e7efff] focus:bg-white border border-blue-200/90 rounded-xl px-4 pr-12 py-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100 focus:outline-none transition-all font-medium tracking-normal"
+                    className="w-full min-h-[44px] bg-white border border-slate-300 rounded-lg px-3.5 pr-12 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-700 focus:ring-2 focus:ring-sky-100 focus:outline-none transition-colors font-medium tracking-normal"
                   />
                   <button 
                     type="button" 
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer rounded-md"
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                     title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -375,35 +379,35 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                 </div>
               </div>
 
-              {/* Sign In Button with Arrow Up Right Icon */}
+              {/* Sign In Button */}
               <button 
                 type="submit" 
-                className="w-full bg-[#2563eb] hover:bg-blue-700 text-white font-bold text-sm py-3.5 rounded-xl shadow-md shadow-blue-500/25 flex items-center justify-center gap-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"
+                className="w-full min-h-[44px] bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm py-2.5 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Sign In</span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
 
               {/* Info Box */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl flex items-start gap-3 text-xs text-slate-600 leading-relaxed">
-                <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
+                <Info className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
                 <div>
-                  First-time login? You can update your password in <strong className="text-slate-800 font-bold">Account Settings</strong> after signing in.
+                  Login pertama kali? Ubah password di <strong className="text-slate-800 font-semibold">Pengaturan Akun</strong> setelah masuk.
                 </div>
               </div>
 
               {/* Quick Actions, Client Demo Mode & Registration */}
-              <div className="pt-2 border-t border-slate-100 flex flex-col items-center gap-2.5">
+              <div className="pt-2 border-t border-slate-100 flex flex-col items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     const demoUser = enterDemoMode();
                     startTransition(demoUser);
                   }}
-                  className="w-full py-2.5 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <span>Masuk Mode Demo Klien (Data Simulasi Aman)</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
                 <p className="text-[11px] text-slate-500 text-center leading-snug">
                   Mode Demo menggunakan data contoh terisolasi di browser. Tidak terhubung ke pembukuan Production.
@@ -411,7 +415,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthenticated }) => {
                 <button 
                   type="button" 
                   onClick={() => { setAuthTab('register'); setAlertInfo(null); }}
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  className="min-h-[40px] px-3 text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
                 >
                   Belum memiliki akun? Daftar Akun Baru
                 </button>

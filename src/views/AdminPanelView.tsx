@@ -193,25 +193,26 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
           <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black tracking-tight text-slate-900">Panel Khusus Administrator</h1>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Panel Khusus Administrator</h1>
+              </div>
+              <p className="text-xs text-slate-500 mt-1 max-w-3xl leading-relaxed">
+                Pusat kendali integrasi cloud, sinkronisasi database Supabase, REST API eksternal, otorisasi pengguna, serta zona RESET sistem PT Nirwana Bhumi Energi.
+              </p>
             </div>
-            <p className="text-xs text-slate-500 mt-1 max-w-3xl leading-relaxed">
-              Pusat kendali integrasi cloud, sinkronisasi database online Supabase, REST API eksternal, otorisasi pengguna, serta zona kritis RESET sistem PT Nirwana Bhumi Energi.
-            </p>
           </div>
         </div>
-      </div>
 
       {/* Subtab Selection Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-xs sticky top-4 z-20">
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200/90 shadow-xs md:sticky md:top-4 z-20">
+        <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll-x no-scrollbar w-full">
           <button
+            type="button"
             onClick={() => setAdminTab('cloud')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
               adminTab === 'cloud'
-                ? 'bg-[#0284c7] text-white shadow-xs'
+                ? 'bg-sky-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
@@ -220,10 +221,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
           </button>
 
           <button
+            type="button"
             onClick={() => setAdminTab('security')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
               adminTab === 'security'
-                ? 'bg-[#0284c7] text-white shadow-xs'
+                ? 'bg-sky-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
@@ -232,10 +234,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
           </button>
 
           <button
+            type="button"
             onClick={() => setAdminTab('users')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
               adminTab === 'users'
-                ? 'bg-[#0284c7] text-white shadow-xs'
+                ? 'bg-sky-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
@@ -244,10 +247,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
           </button>
 
           <button
+            type="button"
             onClick={() => setAdminTab('complaints')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
               adminTab === 'complaints'
-                ? 'bg-[#0284c7] text-white shadow-xs'
+                ? 'bg-sky-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
@@ -256,10 +260,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ initialTab = 'cl
           </button>
 
           <button
+            type="button"
             onClick={() => setAdminTab('appearance')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
               adminTab === 'appearance'
-                ? 'bg-[#0284c7] text-white shadow-xs'
+                ? 'bg-sky-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >

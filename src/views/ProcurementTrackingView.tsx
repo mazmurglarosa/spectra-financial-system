@@ -328,17 +328,17 @@ export const ProcurementTrackingView: React.FC = () => {
                     <span className="text-[10px] font-semibold text-slate-500">{wh.ownershipType}</span>
                   </div>
                   <div className="text-xs font-bold text-slate-900 truncate mt-0.5">{wh.name}</div>
-                  <div className="text-lg font-black text-slate-900 mt-1">{(st?.availableQty ?? 0).toLocaleString('id-ID')} <span className="text-[10px] font-normal">avail</span></div>
+                  <div className="text-lg font-bold tabular-nums text-slate-900 mt-1">{(st?.availableQty ?? 0).toLocaleString('id-ID')} <span className="text-[11px] font-normal text-slate-500">avail</span></div>
                   {(st?.inTransitOutQty ?? 0) > 0 && (
-                    <div className="text-[10px] font-bold text-amber-700">Keluar In-Transit: {st?.inTransitOutQty}</div>
+                    <div className="text-[11px] font-semibold text-amber-700">Keluar In-Transit: {st?.inTransitOutQty}</div>
                   )}
                 </div>
               );
             })}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+          <div className="overflow-x-auto touch-scroll-x">
+            <table className="w-full min-w-[600px] text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 text-left">
                   <th className="py-2 pr-2">No. Transfer</th>
@@ -359,8 +359,8 @@ export const ProcurementTrackingView: React.FC = () => {
                     <tr key={tr.id}>
                       <td className="py-2 pr-2 font-mono font-bold">{tr.transferNo}</td>
                       <td className="py-2 pr-2">{tr.fromWarehouseId} -&gt; {tr.toWarehouseId} ({tr.sku})</td>
-                      <td className="py-2 pr-2 text-right font-semibold">{tr.qtyDispatched}</td>
-                      <td className="py-2 pr-2 text-right">{tr.qtyReceived}{tr.qtyDiscrepancy > 0 ? ` (Selisih ${tr.qtyDiscrepancy})` : ''}</td>
+                      <td className="py-2 pr-2 text-right font-semibold tabular-nums">{tr.qtyDispatched}</td>
+                      <td className="py-2 pr-2 text-right tabular-nums">{tr.qtyReceived}{tr.qtyDiscrepancy > 0 ? ` (Selisih ${tr.qtyDiscrepancy})` : ''}</td>
                       <td className="py-2 pr-2">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           tr.status === 'IN_TRANSIT' ? 'bg-amber-100 text-amber-900' :
@@ -375,7 +375,7 @@ export const ProcurementTrackingView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleReceiveTransfer(tr.id, tr.qtyDispatched)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                           >
                             Konfirmasi Receive
                           </button>
@@ -394,23 +394,23 @@ export const ProcurementTrackingView: React.FC = () => {
 
       {/* Bagian 2: Master Gudang Dinamis & Project Tracking */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-            <Plus className="w-4 h-4 text-sky-600" />
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3 min-w-0">
+          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <Plus className="w-4 h-4 text-sky-600 shrink-0" />
             <span>Kelola Master Gudang Dinamis</span>
           </h3>
-          <form onSubmit={handleAddWarehouse} className="grid grid-cols-2 gap-2">
-            <input value={whCode} onChange={e => setWhCode(e.target.value)} placeholder="Kode (mis. WH-E)" className="px-3 py-2 text-xs rounded-xl border border-slate-200" />
-            <input value={whName} onChange={e => setWhName(e.target.value)} placeholder="Nama Gudang" className="px-3 py-2 text-xs rounded-xl border border-slate-200" />
-            <input value={whAddress} onChange={e => setWhAddress(e.target.value)} placeholder="Alamat Lengkap" className="col-span-2 px-3 py-2 text-xs rounded-xl border border-slate-200" />
-            <input value={whPic} onChange={e => setWhPic(e.target.value)} placeholder="Penanggung Jawab" className="px-3 py-2 text-xs rounded-xl border border-slate-200" />
-            <input value={whContact} onChange={e => setWhContact(e.target.value)} placeholder="Kontak PIC" className="px-3 py-2 text-xs rounded-xl border border-slate-200" />
-            <select value={whOwner} onChange={e => setWhOwner(e.target.value as WarehouseOwnershipType)} className="px-3 py-2 text-xs rounded-xl border border-slate-200">
+          <form onSubmit={handleAddWarehouse} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input value={whCode} onChange={e => setWhCode(e.target.value)} placeholder="Kode (mis. WH-E)" className="min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-200" />
+            <input value={whName} onChange={e => setWhName(e.target.value)} placeholder="Nama Gudang" className="min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-200" />
+            <input value={whAddress} onChange={e => setWhAddress(e.target.value)} placeholder="Alamat Lengkap" className="sm:col-span-2 min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-200" />
+            <input value={whPic} onChange={e => setWhPic(e.target.value)} placeholder="Penanggung Jawab" className="min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-200" />
+            <input value={whContact} onChange={e => setWhContact(e.target.value)} placeholder="Kontak PIC" className="min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-200" />
+            <select value={whOwner} onChange={e => setWhOwner(e.target.value as WarehouseOwnershipType)} className="min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
               <option value="company_owned">Milik Perusahaan</option>
               <option value="leased">Gudang Sewa</option>
               <option value="third_party">Gudang Pihak Ketiga (3PL)</option>
             </select>
-            <button type="submit" className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">
+            <button type="submit" className="min-h-[40px] px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold cursor-pointer">
               + Tambah Gudang
             </button>
           </form>

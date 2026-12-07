@@ -235,8 +235,8 @@ const MainContent: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        {/* Accurate Top Bar Header */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
+        {/* Top Bar Header */}
         <Header 
           openNewTransactionModal={handleOpenNewTransaction}
           onLogout={handleLogout}
@@ -244,7 +244,7 @@ const MainContent: React.FC = () => {
         />
 
         {/* Dynamic View Container */}
-        <main id="main-content" className="flex-1 overflow-y-auto bg-slate-100 pb-20 md:pb-6">
+        <main id="main-content" className="flex-1 bg-slate-100 pb-24 md:pb-8 min-w-0">
           <Suspense
             fallback={
               <div className="flex items-center justify-center min-h-[240px] text-xs font-medium text-slate-500">

@@ -402,34 +402,96 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Recent Transactions Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      {/* Recent Transactions */}
+      <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
         <div className="p-4 md:p-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
           <h3 className="font-bold text-sm text-slate-800 flex items-center space-x-2">
-            <History className="w-4 h-4 text-sky-600" />
-            <span>Daftar Transaksi Terakhir (Jurnal Umum)</span>
+            <History className="w-4 h-4 text-sky-600 shrink-0" />
+            <span>Transaksi Terakhir (Jurnal Umum)</span>
           </h3>
           <div className="flex items-center space-x-2">
             <button 
               type="button"
               onClick={() => openNewTransactionModal('general')}
-              className="text-xs text-sky-600 hover:text-sky-700 font-semibold flex items-center space-x-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded px-1"
+              className="min-h-[36px] text-xs text-sky-700 hover:text-sky-800 hover:bg-sky-50 font-semibold flex items-center space-x-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg px-2 py-1 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Transaksi</span>
+              <span>Tambah</span>
             </button>
             <span className="text-slate-200">|</span>
             <button 
               type="button"
               onClick={() => setActiveTab('journals')}
-              className="text-xs text-slate-600 hover:text-slate-900 font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded px-1"
+              className="min-h-[36px] text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg px-2 py-1 transition-colors"
             >
               Lihat Semua
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto touch-scroll-x">
+        {/* Mobile & Tablet Card View (<1024px) */}
+        <div className="lg:hidden divide-y divide-slate-100">
+          {recentTransactions.length === 0 ? (
+            <div className="text-center py-8 px-4 text-slate-500 text-xs">
+              Belum ada transaksi tersimpan. Klik "Tambah" atau buka Jurnal Umum untuk mulai mencatat.
+            </div>
+          ) : (
+            recentTransactions.map(tx => {
+              let badgeType = "bg-slate-100 text-slate-700";
+              if (tx.type === "adjustment") badgeType = "bg-amber-50 text-amber-700 border border-amber-200";
+              else if (tx.type === "cash_in") badgeType = "bg-emerald-50 text-emerald-700 border border-emerald-200";
+              else if (tx.type === "cash_out") badgeType = "bg-rose-50 text-rose-700 border border-rose-200";
+              else if (tx.type === "sales") badgeType = "bg-sky-50 text-sky-700 border border-sky-200";
+              else if (tx.type === "purchase") badgeType = "bg-purple-50 text-purple-700 border border-purple-200";
+
+              return (
+                <div key={`m-${tx.id}`} className="p-3.5 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="font-mono font-bold text-xs text-sky-700">{tx.refNumber}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${badgeType}`}>
+                          {tx.type || 'general'}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500">{tx.date}</span>
+                      </div>
+                      <p className="font-medium text-xs text-slate-900 mt-1 line-clamp-2">{tx.description}</p>
+                      {tx.partner && (
+                        <p className="text-[11px] text-slate-500">Kontak: {tx.partner}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (confirm(`Apakah Anda yakin ingin menghapus transaksi ${tx.refNumber}?`)) {
+                          const res = await deleteTransaction(tx.id);
+                          if (!res.success) {
+                            alert(res.error || 'Gagal menghapus transaksi dari server.');
+                          }
+                        }
+                      }}
+                      title="Hapus Transaksi"
+                      aria-label={`Hapus transaksi ${tx.refNumber}`}
+                      className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 text-xs font-mono tabular-nums text-slate-800 border-t border-slate-100/80">
+                    <span className="text-slate-500 text-[11px] truncate pr-2">
+                      {tx.lines[0] ? `${tx.lines[0].accountCode} - ${tx.lines[0].accountName}` : '-'}
+                      {tx.lines.length > 1 ? ` (+${tx.lines.length - 1} akun)` : ''}
+                    </span>
+                    <span className="font-semibold shrink-0">{formatRupiah(tx.totalDebit)}</span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table View (>=1024px) */}
+        <div className="hidden lg:block overflow-x-auto touch-scroll-x">
           <table className="table-accurate min-w-[650px]">
             <thead>
               <tr className="bg-slate-50/70 text-slate-600">
@@ -446,7 +508,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {recentTransactions.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-8 text-slate-500 text-xs">
-                    Belum ada transaksi tersimpan. Klik "Tambah Transaksi" atau buka Jurnal Umum untuk mulai mencatat.
+                    Belum ada transaksi tersimpan. Klik "Tambah" atau buka Jurnal Umum untuk mulai mencatat.
                   </td>
                 </tr>
               ) : (
@@ -478,10 +540,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <div key={i}>{l.accountCode} - {l.accountName}</div>
                         ))}
                       </td>
-                      <td className="num font-mono text-slate-800 font-medium">
+                      <td className="num font-mono tabular-nums text-slate-800 font-medium">
                         {formatRupiah(tx.totalDebit)}
                       </td>
-                      <td className="num font-mono text-slate-800 font-medium">
+                      <td className="num font-mono tabular-nums text-slate-800 font-medium">
                         {formatRupiah(tx.totalCredit)}
                       </td>
                       <td className="text-center">
@@ -496,7 +558,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             }
                           }}
                           title="Hapus Transaksi"
-                          className="text-rose-500 hover:text-rose-700 p-1 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                          aria-label={`Hapus transaksi ${tx.refNumber}`}
+                          className="w-8 h-8 inline-flex items-center justify-center text-rose-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

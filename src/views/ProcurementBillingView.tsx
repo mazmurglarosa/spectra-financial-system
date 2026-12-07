@@ -223,25 +223,25 @@ export const ProcurementBillingView: React.FC<ProcurementBillingViewProps> = ({ 
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5">
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <FileText className="w-3.5 h-3.5" />
-            <span>PENAGIHAN (B.6) &amp; SERAH TERIMA (B.7)</span>
-          </span>
-          <h1 className="text-lg sm:text-xl font-black text-slate-900 mt-1">
-            Invoice (FORM 004), Piutang Usaha, Eskalasi &gt;45 Hari &amp; BAST (FORM 005)
+    <div className="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-5">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+            Penagihan (B.6) &amp; Serah Terima (B.7)
+          </div>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
+            Invoice, Piutang Usaha, Eskalasi &gt;45 Hari &amp; BAST
           </h1>
-          <p className="text-xs text-slate-500">
-            Aturan SOP Rev.1 Sec 5.6e: eskalasi ke CEO dihitung jika piutang belum lunas &gt;45 hari setelah barang diterima pelanggan.
+          <p className="text-xs text-slate-500 mt-0.5">
+            SOP Rev.1 Sec 5.6e: eskalasi ke CEO dihitung jika piutang belum lunas &gt;45 hari setelah barang diterima pelanggan.
           </p>
         </div>
 
         <select
+          aria-label="Pilih proyek penagihan dan serah terima"
           value={project?.id || ''}
           onChange={e => setSelectedId(e.target.value)}
-          className="px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white"
+          className="w-full md:w-auto md:max-w-xs min-w-0 min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-900 truncate"
         >
           {workspace.projects.map(p => (
             <option key={p.id} value={p.id}>{p.projectNumber} — {p.customerName}</option>

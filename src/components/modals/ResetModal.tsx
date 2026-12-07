@@ -78,6 +78,17 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
     };
   }, [isOpen, isDemoMode, isSuccess, isPartial]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, isSubmitting, onClose]);
+
   if (!isOpen) return null;
 
   const handleDownloadBackup = () => {
@@ -178,23 +189,28 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
   const requiresExtraDriveConfirm = !isDemoMode && !preserveDrive && !driveDeleteConfirmed;
 
   return (
-    <div className="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reset Sistem Pembukuan"
+    >
       <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto animate-fadeIn border border-slate-200">
         {/* Header */}
         <div
-          className={`text-white px-5 py-3.5 flex justify-between items-center transition-colors ${
+          className={`text-white px-4 sm:px-5 py-3 flex justify-between items-center transition-colors ${
             isSuccess ? 'bg-emerald-700' : isPartial ? 'bg-amber-600' : 'bg-rose-700'
           }`}
         >
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 min-w-0">
             {isSuccess ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-200" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-200 shrink-0" />
             ) : isPartial ? (
-              <AlertTriangle className="w-5 h-5 text-amber-200" />
+              <AlertTriangle className="w-5 h-5 text-amber-200 shrink-0" />
             ) : (
-              <ShieldAlert className="w-5 h-5 text-rose-200" />
+              <ShieldAlert className="w-5 h-5 text-rose-200 shrink-0" />
             )}
-            <h3 className="font-bold text-sm">
+            <h3 className="font-bold text-sm truncate">
               {isSuccess
                 ? 'Sistem Berhasil Direset'
                 : isPartial
@@ -206,7 +222,8 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
             type="button"
             disabled={isSubmitting}
             onClick={handleClose}
-            className="text-white/80 hover:text-white text-xl font-bold cursor-pointer disabled:opacity-50"
+            aria-label="Tutup dialog"
+            className="text-white/85 hover:text-white hover:bg-white/15 w-9 h-9 rounded-lg flex items-center justify-center text-xl font-bold cursor-pointer disabled:opacity-50 shrink-0"
           >
             &times;
           </button>
@@ -479,7 +496,8 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
                     <button
                       type="button"
                       onClick={() => setShowPin(!showPin)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      aria-label={showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
                     >
                       {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -499,7 +517,7 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
                   placeholder="Ketik RESET-SPECTRA di sini"
-                  className="w-full text-center font-mono font-bold uppercase text-xs border-2 border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:border-rose-600 focus:outline-none focus:ring-1 focus:ring-rose-600 bg-white"
+                  className="w-full min-h-[42px] text-center font-mono font-bold uppercase text-xs border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:border-rose-600 focus:outline-none focus:ring-1 focus:ring-rose-600 bg-white"
                 />
               </div>
 
@@ -545,19 +563,19 @@ export const ResetModal: React.FC<ResetModalProps> = ({ isOpen, onClose, onSucce
               )}
             </div>
 
-            <div className="flex justify-end space-x-2 pt-2 border-t border-slate-200">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-slate-200">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-300 transition cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg border border-slate-300 transition cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || confirmText.trim() !== 'RESET-SPECTRA' || requiresExtraDriveConfirm}
-                className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm flex items-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[42px] px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-xs flex items-center justify-center space-x-1.5 transition cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>

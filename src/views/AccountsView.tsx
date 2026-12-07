@@ -188,26 +188,30 @@ export const AccountsView: React.FC = () => {
             style={{ display: 'none' }} 
           />
           <button 
+            type="button"
             onClick={() => fileInputRef.current?.click()} 
             disabled={isUploading}
-            className="btn btn-outline flex-1 sm:flex-none" 
-            style={{ fontSize: '0.825rem', borderColor: '#3b82f6', color: '#1d4ed8' }}
+            className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 rounded-lg border border-sky-600 bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             title="Unggah berkas Excel berisi saldo awal akun"
           >
             <Upload size={15} />
             <span>{isUploading ? 'Memproses Excel...' : 'Upload Saldo Excel'}</span>
           </button>
-          <button onClick={handleExport} className="btn btn-outline flex-1 sm:flex-none" style={{ fontSize: '0.825rem' }}>
+          <button 
+            type="button"
+            onClick={handleExport} 
+            className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
             <Download size={15} />
-            Export Excel
+            <span>Export Excel</span>
           </button>
           <button 
+            type="button"
             onClick={() => { setEditingAccount(null); setIsModalOpen(true); }}
-            className="btn btn-primary w-full sm:w-auto"
-            style={{ fontSize: '0.825rem' }}
+            className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
           >
             <Plus size={15} />
-            Tambah Akun Baru
+            <span>Tambah Akun Baru</span>
           </button>
         </div>
       </div>
@@ -232,23 +236,19 @@ export const AccountsView: React.FC = () => {
       )}
 
       {/* Category Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto touch-scroll-x no-scrollbar pb-1">
+      <div className="flex flex-wrap items-center gap-1.5 pb-1">
         {categories.map(c => {
           const isActive = selectedCategory === c.key;
           return (
             <button
+              type="button"
               key={c.key}
               onClick={() => setSelectedCategory(c.key)}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.78rem',
-                fontWeight: isActive ? 700 : 500,
-                backgroundColor: isActive ? 'var(--primary)' : 'var(--bg-card)',
-                color: isActive ? '#fff' : 'var(--text-secondary)',
-                border: `1px solid ${isActive ? 'var(--primary)' : 'var(--border-subtle)'}`,
-                whiteSpace: 'nowrap'
-              }}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors cursor-pointer border ${
+                isActive
+                  ? 'bg-sky-700 text-white border-sky-700 font-semibold'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 font-medium'
+              }`}
             >
               {c.label}
             </button>
@@ -256,8 +256,87 @@ export const AccountsView: React.FC = () => {
         })}
       </div>
 
-      {/* Accounts Table */}
-      <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
+      {/* Mobile & Tablet Card List (<1024px) */}
+      <div className="lg:hidden space-y-2">
+        {filteredAccounts.length === 0 ? (
+          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+            Tidak ada akun yang sesuai dengan pencarian.
+          </div>
+        ) : (
+          filteredAccounts.map(acc => {
+            const { endingBalance } = calculateAccountBalance(acc, transactions);
+            const isHeader = acc.isHeader;
+            const openingVal = acc.sn === 'Db' ? acc.debetAwal : acc.kreditAwal;
+            return (
+              <div
+                key={`m-${acc.id}`}
+                className={`rounded-xl border p-3.5 space-y-2 ${
+                  isHeader ? 'bg-slate-50 border-slate-300' : 'bg-white border-slate-200'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center flex-wrap gap-1.5">
+                      <span className={`font-mono font-bold text-xs ${isHeader ? 'text-sky-700' : 'text-slate-900'}`}>
+                        {acc.code}
+                      </span>
+                      {isHeader && (
+                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">
+                          Header
+                        </span>
+                      )}
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {acc.categoryName}
+                      </span>
+                      <span className="text-[10px] font-mono font-semibold text-slate-500">
+                        {acc.pos} · {acc.sn}
+                      </span>
+                    </div>
+                    <p className={`text-xs mt-1 ${isHeader ? 'font-bold text-slate-900' : 'font-medium text-slate-800'}`}>
+                      {acc.name}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(acc)}
+                      aria-label={`Edit akun ${acc.code}`}
+                      title="Edit Akun"
+                      className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-sky-700 hover:bg-sky-50 transition-colors cursor-pointer"
+                    >
+                      <Edit2 size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(acc)}
+                      aria-label={`Hapus akun ${acc.code}`}
+                      title="Hapus Akun"
+                      className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block">Saldo Awal</span>
+                    <span className="font-mono tabular-nums font-medium text-slate-700">{formatRupiah(openingVal)}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-slate-500 block">Saldo Berjalan</span>
+                    <span className={`font-mono tabular-nums font-bold ${endingBalance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+                      {formatRupiah(endingBalance)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Accounts Table (>=1024px) */}
+      <div className="hidden lg:block card" style={{ padding: '0', overflow: 'hidden' }}>
         <div className="table-container touch-scroll-x" style={{ border: 'none', borderRadius: 0, overflowX: 'auto' }}>
           <table style={{ minWidth: '700px' }}>
             <thead>
@@ -379,20 +458,22 @@ export const AccountsView: React.FC = () => {
                         {formatRupiah(endingBalance)}
                       </td>
                       <td style={{ textAlign: 'center' }} className="no-print">
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                           <button 
+                            type="button"
                             onClick={() => handleEdit(acc)}
-                            className="btn-ghost"
-                            style={{ padding: '6px', borderRadius: '4px' }}
+                            className="btn-ghost w-8 h-8 inline-flex items-center justify-center rounded-lg"
                             title="Edit Akun"
+                            aria-label={`Edit akun ${acc.code}`}
                           >
                             <Edit2 size={14} color="var(--primary)" />
                           </button>
                           <button 
+                            type="button"
                             onClick={() => handleDelete(acc)}
-                            className="btn-ghost"
-                            style={{ padding: '6px', borderRadius: '4px' }}
+                            className="btn-ghost w-8 h-8 inline-flex items-center justify-center rounded-lg"
                             title="Hapus Akun"
+                            aria-label={`Hapus akun ${acc.code}`}
                           >
                             <Trash2 size={14} color="#f43f5e" />
                           </button>

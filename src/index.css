@@ -1,28 +1,30 @@
-/* Accurate Accounting UI Theme & App Styling - NBE Clean Light Palette */
+/* SPECTRA Commercial ERP Design System Tokens */
 :root {
   --accurate-nav: #ffffff;
   --accurate-sidebar: #ffffff;
-  --accurate-sidebar-hover: #f0f9ff;
-  --accurate-sidebar-active: #0284c7;
-  --accurate-primary: #0284c7;
-  --accurate-primary-hover: #0369a1;
+  --accurate-sidebar-hover: #f1f5f9;
+  --accurate-sidebar-active: #0369a1;
+  --accurate-primary: #0369a1;
+  --accurate-primary-hover: #075985;
   --accurate-border: #e2e8f0;
   --accurate-bg: #f8fafc;
   --accurate-card: #ffffff;
   --text-primary: #0f172a;
-  --text-secondary: #64748b;
-  --accurate-green: #10b981;
-  --accurate-red: #ef4444;
+  --text-secondary: #475569;
+  --accurate-green: #059669;
+  --accurate-red: #dc2626;
 
-  /* Legacy variables for compatibility */
+  /* Semantic tokens */
   --bg-main: #f8fafc;
   --bg-card: #ffffff;
   --border-subtle: #e2e8f0;
   --border-medium: #cbd5e1;
   --text-main: #0f172a;
-  --text-muted: #64748b;
-  --primary: #0284c7;
-  --radius-md: 10px;
+  --text-muted: #475569;
+  --primary: #0369a1;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 }
 
 * {
@@ -40,13 +42,23 @@ textarea:focus-visible {
   outline-offset: 2px !important;
 }
 
-/* Mobile & Touch Optimizations (ui-ux-pro-max & antislop-layoutmobile) */
+/* Mobile & Touch Optimizations */
 @media (max-width: 640px) {
-  /* Prevent iOS Safari unwanted auto-zooming on input focus */
-  input:not([type="checkbox"]):not([type="radio"]), 
-  select, 
+  /* Prevent iOS Safari auto-zoom AND constrain inputs/selects inside narrow mobile cards */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
   textarea {
     font-size: 16px !important;
+    max-width: 100% !important;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -104,28 +116,28 @@ body {
   background: #94a3b8;
 }
 
-/* Sidebar Navigation Matching NBE Reference */
+/* Sidebar Navigation */
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.65rem 0.85rem;
-  color: #475569;
+  gap: 0.625rem;
+  min-height: 40px;
+  padding: 0.5rem 0.75rem;
+  color: #334155;
   font-size: 0.8125rem;
   font-weight: 500;
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   cursor: pointer;
-  transition: all 0.15s ease-in-out;
+  transition: background-color 0.12s ease, color 0.12s ease;
   user-select: none;
 }
 .nav-item:hover {
-  color: #0284c7;
-  background-color: #f0f9ff;
+  color: #0369a1;
+  background-color: #f1f5f9;
 }
 .nav-item.active {
   color: #ffffff !important;
-  background-color: #0284c7 !important;
-  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.28);
+  background-color: #0369a1 !important;
   font-weight: 600;
 }
 .nav-item.active svg {
