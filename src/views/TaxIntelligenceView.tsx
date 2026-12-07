@@ -26,6 +26,7 @@ import {
 import { hasProcurementPermission, resolveBusinessPermissions } from '../services/sopComplianceCatalog';
 import { pushProcurementActionToServer, syncProcurementFromServer } from '../services/procurementService';
 import { ActiveTab } from '../components/layout/Sidebar';
+import { emitTrainingEvent } from '../context/TrainingContext';
 
 interface TaxIntelligenceViewProps {
   setActiveTab: (tab: ActiveTab) => void;
@@ -325,7 +326,11 @@ export const TaxIntelligenceView: React.FC<TaxIntelligenceViewProps> = ({ setAct
         </button>
         <button
           type="button"
-          onClick={() => setSubTab('engine')}
+          data-tour="tax-engine-tab-btn"
+          onClick={() => {
+            setSubTab('engine');
+            emitTrainingEvent('tax_tab_changed', { subTab: 'tax-engine' });
+          }}
           className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
             subTab === 'engine'
               ? 'bg-indigo-600 text-white shadow-xs'

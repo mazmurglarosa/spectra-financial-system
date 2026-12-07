@@ -170,7 +170,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           
           {/* LEFT COLUMN: 7-Box Vertical Stack */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-2.5 flex flex-col justify-between">
+          <div data-tour="dashboard-kpis" className="lg:col-span-5 xl:col-span-4 space-y-2.5 flex flex-col justify-between">
             
             {/* Box 1: Total Transaksi Terdaftar (Hero Box) */}
             <div className="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
@@ -193,6 +193,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <button
                   type="button"
+                  data-tour="dashboard-lihat-jurnal"
                   onClick={() => setActiveTab('journals')}
                   className="text-xs text-sky-600 hover:text-sky-700 font-semibold flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded px-1"
                   title="Buka Jurnal Umum"
@@ -412,6 +413,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center space-x-2">
             <button 
               type="button"
+              data-tour="dashboard-add-tx"
               onClick={() => openNewTransactionModal('general')}
               className="min-h-[36px] text-xs text-sky-700 hover:text-sky-800 hover:bg-sky-50 font-semibold flex items-center space-x-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg px-2 py-1 transition-colors"
             >

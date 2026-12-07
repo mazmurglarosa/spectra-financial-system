@@ -103,7 +103,7 @@ export const SimpleReportsView: React.FC<SimpleReportsViewProps> = ({
       </div>
 
       {/* Tab Selection Bar */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200/90 shadow-xs md:sticky md:top-4 z-20">
+      <div data-tour="simple-reports-tabs" className="no-print flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200/90 shadow-xs md:sticky md:top-4 z-20">
         <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll-x no-scrollbar w-full">
           <button
             type="button"

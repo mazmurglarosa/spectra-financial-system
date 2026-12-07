@@ -27,6 +27,7 @@ import {
   Scan
 } from 'lucide-react';
 import { useAccounting } from '../context/AccountingContext';
+import { emitTrainingEvent } from '../context/TrainingContext';
 import { TransactionLine, Transaction } from '../types/accounting';
 import { formatRupiah, exportTableToExcel } from '../utils/accountingCalculations';
 import { 
@@ -175,6 +176,16 @@ export const AutoJournalView: React.FC<AutoJournalViewProps> = ({ setActiveTab }
   const selisihJurnal = useMemo(() => {
     return Math.abs(totalDebitJurnal - totalCreditJurnal);
   }, [totalDebitJurnal, totalCreditJurnal]);
+
+  useEffect(() => {
+    emitTrainingEvent('aj_balance_state', { selisih: selisihJurnal, totalDebit: totalDebitJurnal, totalCredit: totalCreditJurnal });
+    emitTrainingEvent('aj_lines_state', {
+      selisih: selisihJurnal,
+      totalDebit: totalDebitJurnal,
+      totalCredit: totalCreditJurnal,
+      lines: journalLines.map(l => ({ accountCode: l.accountCode, debit: l.debit, credit: l.credit }))
+    });
+  }, [journalLines, selisihJurnal, totalDebitJurnal, totalCreditJurnal]);
 
   // Load Sample Journal Data
   const loadSampleJournal = () => {
@@ -682,7 +693,7 @@ export const AutoJournalView: React.FC<AutoJournalViewProps> = ({ setActiveTab }
             </div>
 
             {/* List of Journal Lines */}
-            <div className="space-y-2.5">
+            <div data-tour="aj-lines-editor" className="space-y-2.5">
               {journalLines.map((line, index) => (
                 <div 
                   key={line.id} 
@@ -763,7 +774,7 @@ export const AutoJournalView: React.FC<AutoJournalViewProps> = ({ setActiveTab }
             </div>
 
             {/* Total Balance Summary Bar */}
-            <div className="bg-slate-900 text-white p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div data-tour="aj-balance-bar" className="bg-slate-900 text-white p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-4">
                 <div>
                   <span className="text-[10px] text-slate-400 uppercase">Total Debit:</span>
@@ -823,6 +834,7 @@ export const AutoJournalView: React.FC<AutoJournalViewProps> = ({ setActiveTab }
 
               <button
                 type="button"
+                data-tour="aj-approve-btn"
                 disabled={selisihJurnal !== 0 || isPosting}
                 onClick={handleApprove}
                 className="py-2.5 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"

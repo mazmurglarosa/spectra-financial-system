@@ -5,6 +5,7 @@ import { Account, AccountCategory } from '../types/accounting';
 import { formatRupiah, calculateAccountBalance, exportTableToExcel } from '../utils/accountingCalculations';
 import { validateUploadFile } from '../utils/fileSecurity';
 import { AccountModal } from '../components/modals/AccountModal';
+import { emitTrainingEvent } from '../context/TrainingContext';
 import * as XLSX from 'xlsx';
 
 export const AccountsView: React.FC = () => {
@@ -165,13 +166,16 @@ export const AccountsView: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
         {/* Search Input & Status Badge */}
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="relative w-full sm:w-72">
+          <div data-tour="coa-search" className="relative w-full sm:w-72">
             <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
             <input 
               type="text" 
               placeholder="Cari kode atau nama akun..." 
               value={searchQuery} 
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                emitTrainingEvent('coa_filtered', { q: e.target.value });
+              }}
               className="w-full text-xs"
               style={{ paddingLeft: '38px' }}
             />
@@ -243,7 +247,10 @@ export const AccountsView: React.FC = () => {
             <button
               type="button"
               key={c.key}
-              onClick={() => setSelectedCategory(c.key)}
+              onClick={() => {
+                setSelectedCategory(c.key);
+                emitTrainingEvent('coa_filtered', { category: c.key });
+              }}
               className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors cursor-pointer border ${
                 isActive
                   ? 'bg-sky-700 text-white border-sky-700 font-semibold'

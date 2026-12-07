@@ -263,7 +263,7 @@ export const ProcurementBillingView: React.FC<ProcurementBillingViewProps> = ({ 
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Penagihan & Piutang */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div data-tour="billing-invoice-card" className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black text-slate-900">Faktur Penagihan (`0001-FORM-FNC-004-IX-2026`)</h2>
               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${

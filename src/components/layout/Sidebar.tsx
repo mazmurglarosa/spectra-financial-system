@@ -25,7 +25,8 @@ import {
   Calculator,
   Briefcase,
   Truck,
-  Receipt
+  Receipt,
+  GraduationCap
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useSystemHealth } from '../../hooks/useSystemHealth';
@@ -59,6 +60,7 @@ export type ActiveTab =
   | 'procurement-billing'
   | 'tax-intelligence'
   | 'landed-cost'
+  | 'learning-center'
   | 'settings'
   | 'admin-panel'
   | 'authority-panel'
@@ -204,8 +206,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Scrollable Navigation Area */}
-        <nav aria-label="Navigasi utama" className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
+        <nav data-tour="sidebar-nav" aria-label="Navigasi utama" className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
           
+          {isDemoMode && (
+            <button
+              type="button"
+              data-tour="nav-learning-center"
+              onClick={() => setActiveTab('learning-center')}
+              aria-current={activeTab === 'learning-center' ? 'page' : undefined}
+              className={`nav-item w-full text-left ${activeTab === 'learning-center' ? 'active' : 'bg-teal-50/70 border border-teal-200/80 text-[#0F766E] hover:bg-teal-100/70'}`}
+            >
+              <GraduationCap className={`w-4 h-4 shrink-0 ${activeTab === 'learning-center' ? 'text-white' : 'text-[#0F766E]'}`} />
+              <span className="font-semibold text-xs">Learning Center</span>
+              <span className={`ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded ${activeTab === 'learning-center' ? 'bg-white/20 text-white' : 'bg-[#0F766E] text-white'}`}>
+                BHUMI
+              </span>
+              {activeTab === 'learning-center' && <ChevronRight className="w-3.5 h-3.5 ml-1 text-white/90" />}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setActiveTab('dashboard')}
@@ -235,6 +254,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-auto-record"
             onClick={() => setActiveTab('auto-record')}
             aria-current={activeTab === 'auto-record' ? 'page' : undefined}
             className={`nav-item w-full text-left ${activeTab === 'auto-record' ? 'active' : ''}`}
@@ -249,6 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-auto-journal"
             onClick={() => setActiveTab('auto-journal')}
             aria-current={activeTab === 'auto-journal' ? 'page' : undefined}
             className={`nav-item w-full text-left ${activeTab === 'auto-journal' ? 'active' : ''}`}
@@ -274,6 +295,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-journals"
             onClick={() => setActiveTab('journals')}
             aria-current={activeTab === 'journals' ? 'page' : undefined}
             className={`nav-item w-full text-left ${activeTab === 'journals' ? 'active' : ''}`}
@@ -301,6 +323,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-simple-reports"
             onClick={() => setActiveTab('simple-reports')}
             aria-current={isSimpleReportsActive ? 'page' : undefined}
             className={`nav-item w-full text-left ${isSimpleReportsActive ? 'active' : ''}`}
@@ -312,6 +335,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-psak"
             onClick={() => setActiveTab('psak-report')}
             aria-current={activeTab === 'psak-report' ? 'page' : undefined}
             className={`nav-item w-full text-left ${activeTab === 'psak-report' ? 'active' : ''}`}
@@ -369,6 +393,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-proc-overview"
             onClick={() => setActiveTab('procurement-overview')}
             aria-current={activeTab === 'procurement-overview' ? 'page' : undefined}
             className={`nav-item w-full text-left ${activeTab === 'procurement-overview' ? 'active' : ''}`}
@@ -380,6 +405,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           <button
             type="button"
+            data-tour="nav-proc-inventory"
             onClick={() => setActiveTab('procurement-inventory')}
             aria-current={activeTab === 'procurement-inventory' ? 'page' : undefined}
             className={`nav-item w-full text-left ${activeTab === 'procurement-inventory' ? 'active' : ''}`}

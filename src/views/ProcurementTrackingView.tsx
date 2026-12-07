@@ -24,6 +24,7 @@ import {
   WarehouseOwnershipType
 } from '../services/procurementService';
 import { hasProcurementPermission, resolveBusinessPermissions } from '../services/sopComplianceCatalog';
+import { emitTrainingError, emitTrainingEvent } from '../context/TrainingContext';
 
 export const ProcurementTrackingView: React.FC = () => {
   const { currentUser, isDemoMode, logActivity } = useAccounting();
@@ -56,6 +57,7 @@ export const ProcurementTrackingView: React.FC = () => {
   const persist = (next: ProcurementWorkspaceState) => {
     setWorkspace(next);
     saveProcurementWorkspace(next, isDemoMode);
+    emitTrainingEvent('procurement_updated', {});
   };
 
   // Master Gudang Dinamis Form (Zero hardcode limit)
@@ -172,7 +174,9 @@ export const ProcurementTrackingView: React.FC = () => {
         text: `Tahap 1 (Dispatch) berhasil: ${transferQty} unit masuk status In Transit. Stok gudang tujuan belum bertambah sampai konfirmasi penerimaan.`
       });
     } catch (err: any) {
-      setStatusMsg({ type: 'err', text: err?.message || 'Gagal melakukan dispatch.' });
+      const msg = err?.message || 'Gagal melakukan dispatch.';
+      emitTrainingError(msg);
+      setStatusMsg({ type: 'err', text: msg });
     }
   };
 
@@ -311,7 +315,7 @@ export const ProcurementTrackingView: React.FC = () => {
               <input value={transferNote} onChange={e => setTransferNote(e.target.value)} placeholder="Opsional" className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200" />
             </div>
           </div>
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+          <button type="submit" data-tour="wh-dispatch-btn" className="w-full py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold cursor-pointer">
             Dispatch -&gt; Status In Transit
           </button>
         </form>
@@ -374,6 +378,7 @@ export const ProcurementTrackingView: React.FC = () => {
                         {tr.status === 'IN_TRANSIT' ? (
                           <button
                             type="button"
+                            data-tour="wh-receive-btn"
                             onClick={() => handleReceiveTransfer(tr.id, tr.qtyDispatched)}
                             className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                           >

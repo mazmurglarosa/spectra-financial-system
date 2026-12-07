@@ -24,6 +24,7 @@ import {
   saveProcurementWorkspace
 } from '../services/procurementService';
 import { ActiveTab } from '../components/layout/Sidebar';
+import { emitTrainingError, emitTrainingEvent } from '../context/TrainingContext';
 
 interface LandedCostViewProps {
   setActiveTab?: (tab: ActiveTab) => void;
@@ -47,6 +48,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
     setScenario(prev => {
       const next = { ...prev, ...patch };
       saveLandedCostScenario(next, isDemoMode);
+      emitTrainingEvent('lc_scenario_changed', { purchaseScope: next.purchaseScope });
       return next;
     });
   };
@@ -55,6 +57,12 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
     () => calculateLandedCost(scenario, taxState.references),
     [scenario, taxState.references]
   );
+
+  useEffect(() => {
+    if (result.calculationBlocked && result.blockReason) {
+      emitTrainingError(`HS Code belum terverifikasi: ${result.blockReason}`);
+    }
+  }, [result.calculationBlocked, result.blockReason]);
 
   const handleAddLine = () => {
     updateScenario({
@@ -248,6 +256,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
           </button>
           <button
             type="button"
+            data-tour="lc-continue-proc-btn"
             onClick={handleContinueToProcurement}
             className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
@@ -263,6 +272,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
           <span className="font-semibold text-slate-500">Kondisi:</span>
           <button
             type="button"
+            data-tour="lc-scope-domestic"
             onClick={() => updateScenario({ purchaseScope: 'DOMESTIC', currency: 'IDR', exchangeRateToIdr: 1, selectedTaxRefIdOrHsCode: 'LOCAL-PKP' })}
             className={`min-h-[38px] px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${scenario.purchaseScope === 'DOMESTIC' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
           >
@@ -270,6 +280,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
           </button>
           <button
             type="button"
+            data-tour="lc-scope-import"
             onClick={() => updateScenario({ purchaseScope: 'IMPORT', currency: scenario.currency === 'IDR' ? 'USD' : scenario.currency, exchangeRateToIdr: scenario.currency === 'IDR' ? 16250 : scenario.exchangeRateToIdr, selectedTaxRefIdOrHsCode: '8481.80.99' })}
             className={`min-h-[38px] px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${scenario.purchaseScope === 'IMPORT' ? 'bg-sky-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
           >
@@ -579,7 +590,7 @@ export const LandedCostView: React.FC<LandedCostViewProps> = ({ setActiveTab }) 
         </div>
 
         {/* Summary Output */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div data-tour="lc-summary-card" className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
           {result.calculationBlocked ? (
             <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
               <div className="font-black flex items-center gap-1.5">

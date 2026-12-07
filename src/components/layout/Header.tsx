@@ -7,21 +7,26 @@ import {
   Menu,
   RotateCcw,
   RefreshCw,
-  FlaskConical
+  FlaskConical,
+  GraduationCap,
+  Compass
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
+import { useTraining } from '../../context/TrainingContext';
 import { calculateBalanceSheet, formatRupiah } from '../../utils/accountingCalculations';
 
 interface HeaderProps {
   openNewTransactionModal: (preset?: any) => void;
   onLogout?: () => void;
   onToggleMobileSidebar?: () => void;
+  onOpenLearningCenter?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
   openNewTransactionModal: _openNewTransactionModal, 
   onLogout,
-  onToggleMobileSidebar
+  onToggleMobileSidebar,
+  onOpenLearningCenter
 }) => {
   const { 
     settings, 
@@ -33,6 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
     resetDemoData,
     reloadDemoSampleData
   } = useAccounting();
+  const { isContextualGuideMode, setIsContextualGuideMode } = useTraining();
   const [isResettingDemo, setIsResettingDemo] = useState(false);
 
   // Global balance verification matching SIKEU
@@ -58,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
         className="bg-white text-slate-800 border-b border-slate-200 sticky top-0 z-30 no-print"
       >
         {isDemoMode && (
-          <div className="bg-amber-50 border-b border-amber-200 px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 text-xs">
+          <div data-tour="demo-banner" className="bg-amber-50 border-b border-amber-200 px-2.5 sm:px-4 py-1 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-amber-900 font-semibold min-w-0">
               <FlaskConical className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               <span className="hidden sm:inline truncate">
@@ -69,8 +75,33 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenLearningCenter && (
+                <button
+                  type="button"
+                  onClick={onOpenLearningCenter}
+                  className="hidden md:inline-flex min-h-[32px] px-2.5 py-1 rounded-md bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-[11px] items-center gap-1 cursor-pointer transition-colors"
+                  title="Buka SPECTRA Learning Center bersama BHUMI"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                  <span>Belajar (BHUMI)</span>
+                </button>
+              )}
               <button
                 type="button"
+                onClick={() => setIsContextualGuideMode(!isContextualGuideMode)}
+                className={`hidden sm:inline-flex min-h-[32px] px-2.5 py-1 rounded-md border font-semibold text-[11px] items-center gap-1 cursor-pointer transition-colors ${
+                  isContextualGuideMode
+                    ? 'bg-[#0369A1] text-white border-[#0369A1]'
+                    : 'bg-white hover:bg-sky-50 text-[#0369A1] border-sky-200'
+                }`}
+                title="Mode Panduan Tombol Kontekstual BHUMI"
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" />
+                <span>{isContextualGuideMode ? 'Panduan Aktif' : 'Mode Panduan'}</span>
+              </button>
+              <button
+                type="button"
+                data-tour="btn-reset-demo"
                 disabled={isResettingDemo}
                 onClick={async () => {
                   setIsResettingDemo(true);
@@ -89,6 +120,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               <button
                 type="button"
+                data-tour="btn-reload-demo"
                 onClick={() => reloadDemoSampleData()}
                 className="min-h-[32px] px-2 sm:px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
                 title="Muat Ulang Data Contoh"

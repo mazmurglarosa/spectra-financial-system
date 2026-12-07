@@ -13,6 +13,7 @@ import {
 import { useAccounting } from '../context/AccountingContext';
 import { Transaction, TransactionType } from '../types/accounting';
 import { formatRupiah, exportTableToExcel } from '../utils/accountingCalculations';
+import { emitTrainingEvent } from '../context/TrainingContext';
 
 interface GeneralJournalViewProps {
   openNewTransactionModal: (preset?: any) => void;
@@ -110,6 +111,7 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
         <div className="flex items-center space-x-2 flex-wrap gap-2 w-full sm:w-auto">
           <button 
             type="button"
+            data-tour="journals-add-btn"
             onClick={() => openNewTransactionModal('general')}
             className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-md flex items-center justify-center space-x-1.5 shadow-xs transition cursor-pointer w-full sm:w-auto min-h-[40px] sm:min-h-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
           >
@@ -154,7 +156,10 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
             <button
               key={t.id}
               type="button"
-              onClick={() => setSelectedType(t.id)}
+              onClick={() => {
+                setSelectedType(t.id);
+                emitTrainingEvent('journals_filtered', { type: t.id });
+              }}
               className={`px-3 py-1.5 rounded-md font-semibold transition cursor-pointer shrink-0 ${
                 selectedType === t.id 
                   ? 'bg-blue-600 text-white shadow-xs' 
@@ -168,12 +173,15 @@ export const GeneralJournalView: React.FC<GeneralJournalViewProps> = ({
 
         {/* Search & Dates */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="relative w-full sm:w-72">
+          <div data-tour="journals-search" className="relative w-full sm:w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2" />
             <input 
               type="text" 
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                emitTrainingEvent('journals_filtered', { q: e.target.value });
+              }}
               placeholder="Cari bukti, akun, keterangan, mitra..."
               className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 focus:ring-1 focus:ring-blue-500 focus:outline-none"
             />

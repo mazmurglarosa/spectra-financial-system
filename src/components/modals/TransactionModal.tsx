@@ -3,6 +3,7 @@ import { X, Plus, Trash2, CheckCircle2, AlertTriangle, FileText } from 'lucide-r
 import { useAccounting } from '../../context/AccountingContext';
 import { Transaction, TransactionLine, TransactionType } from '../../types/accounting';
 import { formatRupiah } from '../../utils/accountingCalculations';
+import { emitTrainingError } from '../../context/TrainingContext';
 
 interface TransactionModalProps {
   isOpen: boolean;
@@ -200,19 +201,25 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     e.preventDefault();
 
     if (!isBalanced) {
-      alert(`Transaksi tidak seimbang! Total Debit (${formatRupiah(totalDebit)}) harus sama dengan Total Kredit (${formatRupiah(totalCredit)}).`);
+      const msg = `Transaksi tidak seimbang! Total Debit (${formatRupiah(totalDebit)}) harus sama dengan Total Kredit (${formatRupiah(totalCredit)}).`;
+      emitTrainingError(msg);
+      alert(msg);
       return;
     }
 
     if (!description.trim()) {
-      alert('Keterangan transaksi wajib diisi!');
+      const msg = 'Keterangan transaksi wajib diisi!';
+      emitTrainingError(msg);
+      alert(msg);
       return;
     }
 
     // Check account selection
     const validLines = lines.filter(l => l.accountCode && (l.debit > 0 || l.credit > 0));
     if (validLines.length < 2) {
-      alert('Harap pilih minimal 2 baris akun dengan nominal debit dan kredit yang valid.');
+      const msg = 'Harap pilih minimal 2 baris akun dengan nominal debit dan kredit yang valid.';
+      emitTrainingError(msg);
+      alert(msg);
       return;
     }
 

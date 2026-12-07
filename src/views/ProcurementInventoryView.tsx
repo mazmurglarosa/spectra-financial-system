@@ -53,6 +53,7 @@ import {
 import { setPendingJournalDraft } from '../services/autoRecordService';
 import { downloadOfficialFormHtml, downloadOfficialFormXlsx } from '../utils/procurementFormsGenerator';
 import { ActiveTab } from '../components/layout/Sidebar';
+import { emitTrainingError, emitTrainingEvent } from '../context/TrainingContext';
 
 type ProcSubTab = 'projects' | 'costs-claims' | 'forms' | 'orders' | 'inventory' | 'quotation';
 
@@ -98,7 +99,14 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
   const persistWorkspace = (next: ProcurementWorkspaceState) => {
     setWorkspace(next);
     saveProcurementWorkspace(next, isDemoMode);
+    emitTrainingEvent('procurement_updated', {});
   };
+
+  useEffect(() => {
+    if (statusMsg?.type === 'err' && statusMsg.text) {
+      emitTrainingError(statusMsg.text);
+    }
+  }, [statusMsg]);
 
   const activePermissions = useMemo(
     () =>
@@ -637,12 +645,16 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
 
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
           {isDemoMode && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto min-w-0 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg text-[11px]">
+            <div data-tour="proc-role-selector" className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto min-w-0 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg text-[11px]">
               <span className="font-semibold text-amber-900 shrink-0">Uji Peran Demo:</span>
               <select
                 aria-label="Pilih peran simulasi demo pengadaan"
                 value={demoRoleOverride}
-                onChange={e => setDemoRoleOverride(e.target.value as BusinessRoleCode)}
+                onChange={e => {
+                  const val = e.target.value as BusinessRoleCode;
+                  setDemoRoleOverride(val);
+                  emitTrainingEvent('demo_role_changed', { role: val });
+                }}
                 className="w-full sm:w-auto min-w-0 min-h-[36px] bg-white border border-amber-300 rounded-md px-2.5 py-1 font-semibold text-xs text-slate-900"
               >
                 {(Object.keys(BUSINESS_ROLE_LABELS) as BusinessRoleCode[]).map(rc => (
@@ -699,17 +711,21 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
       {/* Contextual Tabs (Tidak menambah submenu sidebar!) */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'projects', label: 'Proyek SOP A.1–B.7 & Revisi' },
-          { id: 'costs-claims', label: 'Biaya Tambahan, QC & Klaim (FORM 002)' },
-          { id: 'forms', label: '5 Formulir Resmi & Snapshot' },
-          { id: 'orders', label: `PO & Penerimaan GRN (${workspace.orders.length})` },
-          { id: 'inventory', label: `Master SKU (${workspace.items.length})` },
-          { id: 'quotation', label: 'Impor Quotation Non-AI' }
+          { id: 'projects', label: 'Proyek SOP A.1–B.7 & Revisi', tour: 'proc-tab-projects' },
+          { id: 'costs-claims', label: 'Biaya Tambahan, QC & Klaim (FORM 002)', tour: 'proc-tab-costs' },
+          { id: 'forms', label: '5 Formulir Resmi & Snapshot', tour: 'proc-tab-forms' },
+          { id: 'orders', label: `PO & Penerimaan GRN (${workspace.orders.length})`, tour: 'proc-tab-orders' },
+          { id: 'inventory', label: `Master SKU (${workspace.items.length})`, tour: 'proc-tab-inventory' },
+          { id: 'quotation', label: 'Impor Quotation Non-AI', tour: 'proc-tab-quotation' }
         ].map(t => (
           <button
             key={t.id}
             type="button"
-            onClick={() => setSubTab(t.id as ProcSubTab)}
+            data-tour={t.tour}
+            onClick={() => {
+              setSubTab(t.id as ProcSubTab);
+              emitTrainingEvent('proc_subtab_changed', { subTab: t.id });
+            }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
               subTab === t.id
                 ? 'bg-indigo-600 text-white shadow-xs'
@@ -742,7 +758,7 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
                   <input type="number" value={newProjBuyEst} onChange={e => setNewProjBuyEst(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
                 </div>
               </div>
-              <button type="submit" className="w-full min-h-[42px] py-2.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer transition-colors">
+              <button type="submit" data-tour="proc-create-project-btn" className="w-full min-h-[42px] py-2.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer transition-colors">
                 + Buat Proyek Pengadaan
               </button>
             </form>
@@ -797,7 +813,7 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
                       <button type="button" onClick={() => handleStageApproval('APPROVED', 'CFO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer transition-colors">
                         Review &amp; Setujui Finansial (CFO)
                       </button>
-                      <button type="button" onClick={() => handleStageApproval('APPROVED', 'CEO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer transition-colors">
+                      <button type="button" data-tour="proc-ceo-approve-btn" onClick={() => handleStageApproval('APPROVED', 'CEO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer transition-colors">
                         Persetujuan Final CEO (YA)
                       </button>
                       <button type="button" onClick={() => handleStageApproval('REJECTED_ON_HOLD', 'CEO')} className="min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer transition-colors">
@@ -1027,7 +1043,7 @@ export const ProcurementInventoryView: React.FC<ProcurementInventoryViewProps> =
                 </div>
               ))}
             </div>
-            <button type="submit" className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl cursor-pointer">Terbitkan Purchase Order</button>
+            <button type="submit" data-tour="proc-po-submit-btn" className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl cursor-pointer">Terbitkan Purchase Order</button>
           </form>
 
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">

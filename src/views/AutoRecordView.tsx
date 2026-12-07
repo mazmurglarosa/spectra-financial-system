@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '../context/AccountingContext';
 import { TransactionLine, Transaction } from '../types/accounting';
+import { emitTrainingError, emitTrainingEvent } from '../context/TrainingContext';
 import { formatRupiah, exportTableToExcel } from '../utils/accountingCalculations';
 import { validateUploadFile, detectImageOrPdfMime, triggerSafeBlobDownload } from '../utils/fileSecurity';
 import { 
@@ -148,6 +149,21 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
   const [bankTransferDetails, setBankTransferDetails] = useState<BankTransferDetails | null>(null);
   const [manualFeeInput, setManualFeeInput] = useState<string>('');
   const [manualFeeType, setManualFeeType] = useState<'BI_FAST' | 'ADMIN_BANK'>('BI_FAST');
+
+  // Sinkronisasi state Auto Record untuk panduan interaktif BHUMI
+  useEffect(() => {
+    emitTrainingEvent('ar_stage_change', { stage: currentStage });
+  }, [currentStage]);
+
+  useEffect(() => {
+    if (grandTotal > 0) {
+      emitTrainingEvent('ar_total_updated', { grandTotal });
+    }
+  }, [grandTotal]);
+
+  useEffect(() => {
+    emitTrainingEvent('ar_unconfirmed_fee', { hasUnconfirmedFee });
+  }, [hasUnconfirmedFee]);
 
   // Suggested Journal Lines (SAK)
   const [journalLines, setJournalLines] = useState<SuggestedJournalLine[]>([]);
@@ -555,6 +571,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
 
     const finalSug = ensureSuggestedJournalWithAutoCreatedAccounts(verif.verifiedItems, 'A', accounts, SAMPLE_RECEIPT_DATA.keterangan);
     setJournalLines(finalSug);
+    emitTrainingEvent('ar_receipt_loaded', { fileName: SAMPLE_RECEIPT_DATA.receiptFileName });
   };
 
   // Handle File Upload from User
@@ -562,6 +579,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
     const inputEl = e.target;
     const file = inputEl.files?.[0];
     if (!file) return;
+    emitTrainingEvent('ar_receipt_loaded', { fileName: file.name });
 
     const validation = validateUploadFile(file, {
       allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
@@ -953,7 +971,9 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
   // PROCEED TO AUTO JOURNAL & SAVE RECEIPT
   const handleProceedToAutoJournal = async () => {
     if (hasUnconfirmedFee) {
-      alert('Perekaman ditolak: Terdapat indikasi biaya transfer bank yang belum dikonfirmasi. Harap masukkan nominal biaya manual atau verifikasi bebas biaya terlebih dahulu pada Tabel Koreksi Tahap 2.');
+      const msg = 'Perekaman ditolak: Terdapat indikasi biaya transfer bank yang belum dikonfirmasi. Harap masukkan nominal biaya manual atau verifikasi bebas biaya terlebih dahulu pada Tabel Koreksi Tahap 2.';
+      emitTrainingError(msg);
+      alert(msg);
       return;
     }
 
@@ -1454,6 +1474,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
 
                   <button
                     type="button"
+                    data-tour="ar-sample-btn"
                     onClick={loadSampleData}
                     className="flex flex-col items-center justify-center p-3.5 border border-amber-300 bg-amber-50/50 hover:bg-amber-100/70 rounded-xl transition text-center space-y-1.5 cursor-pointer"
                   >
@@ -1470,6 +1491,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
               <div className="pt-2 space-y-2">
                 <button
                   type="button"
+                  data-tour="ar-extract-btn"
                   disabled={isExtracting}
                   onClick={handleRunExtraction}
                   className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
@@ -1489,6 +1511,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
                 </button>
                 <button
                   type="button"
+                  data-tour="ar-extract-btn"
                   disabled={isExtracting}
                   onClick={() => {
                     const manual = buildManualFallbackResult(keterangan);
@@ -1926,7 +1949,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
           )}
 
           {/* Bagian 4.1: Tabel Koreksi Hasil Ekstraksi */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div data-tour="ar-tahap2-table" className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 md:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -2112,6 +2135,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <button
                   type="button"
+                  data-tour="ar-save-archive-btn"
                   disabled={hasUnconfirmedFee}
                   onClick={handleSaveRecordedReceiptOnly}
                   className={`px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-xs ${
@@ -2125,6 +2149,7 @@ export const AutoRecordView: React.FC<AutoRecordViewProps> = ({ setActiveTab }) 
 
                 <button
                   type="button"
+                  data-tour="ar-proceed-aj-btn"
                   disabled={hasUnconfirmedFee}
                   onClick={handleProceedToAutoJournal}
                   className={`px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-xs ${

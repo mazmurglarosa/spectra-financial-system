@@ -6,6 +6,11 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { AuthGate } from './components/layout/AuthGate';
 import { ModuleErrorBoundary } from './components/common/ModuleErrorBoundary';
 import { isDemoModeActive } from './services/demoModeService';
+import { TrainingProvider } from './context/TrainingContext';
+import { BhumiWelcomeModal } from './components/training/BhumiWelcomeModal';
+import { BhumiSpotlightOverlay } from './components/training/BhumiSpotlightOverlay';
+import { BhumiFloatingGuide } from './components/training/BhumiFloatingGuide';
+import { BhumiVideoPlayerModal } from './components/training/BhumiVideoPlayerModal';
 
 // Eager critical entry view + Modals
 import { DashboardView } from './views/DashboardView';
@@ -34,6 +39,7 @@ const ProcurementTrackingView = lazy(() => import('./views/ProcurementTrackingVi
 const ProcurementBillingView = lazy(() => import('./views/ProcurementBillingView').then(m => ({ default: m.ProcurementBillingView })));
 const TaxIntelligenceView = lazy(() => import('./views/TaxIntelligenceView').then(m => ({ default: m.TaxIntelligenceView })));
 const LandedCostView = lazy(() => import('./views/LandedCostView').then(m => ({ default: m.LandedCostView })));
+const LearningCenterView = lazy(() => import('./views/LearningCenterView').then(m => ({ default: m.LearningCenterView })));
 
 const MainContent: React.FC = () => {
   const { currentUser, isDemoMode } = useAccounting();
@@ -213,6 +219,15 @@ const MainContent: React.FC = () => {
         return <AdminPanelView initialTab="appearance" />;
       case 'activity-logs':
         return <ActivityLogsView />;
+      case 'learning-center':
+        return (
+          <ModuleErrorBoundary
+            moduleName="SPECTRA Learning Center (BHUMI)"
+            onFallbackToDashboard={() => setActiveTab('dashboard')}
+          >
+            <LearningCenterView setActiveTab={setActiveTab} />
+          </ModuleErrorBoundary>
+        );
       default:
         return (
           <DashboardView 
@@ -224,54 +239,63 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="flex w-full min-h-screen bg-slate-100 text-slate-900">
-      {/* Accurate Dark Navigation Sidebar */}
-      <Sidebar 
-        activeTab={activeTab} 
-        setActiveTab={setActiveTab} 
-        openNewTransactionModal={handleOpenNewTransaction} 
-        isMobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-      />
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
-        {/* Top Bar Header */}
-        <Header 
-          openNewTransactionModal={handleOpenNewTransaction}
-          onLogout={handleLogout}
-          onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)}
+    <TrainingProvider activeTab={activeTab} setActiveTab={setActiveTab}>
+      <div className="flex w-full min-h-screen bg-slate-100 text-slate-900">
+        {/* Accurate Dark Navigation Sidebar */}
+        <Sidebar 
+          activeTab={activeTab} 
+          setActiveTab={setActiveTab} 
+          openNewTransactionModal={handleOpenNewTransaction} 
+          isMobileOpen={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
 
-        {/* Dynamic View Container */}
-        <main id="main-content" className="flex-1 bg-slate-100 pb-24 md:pb-8 min-w-0">
-          <Suspense
-            fallback={
-              <div className="flex items-center justify-center min-h-[240px] text-xs font-medium text-slate-500">
-                Memuat modul akuntansi...
-              </div>
-            }
-          >
-            {renderActiveView()}
-          </Suspense>
-        </main>
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
+          {/* Top Bar Header */}
+          <Header 
+            openNewTransactionModal={handleOpenNewTransaction}
+            onLogout={handleLogout}
+            onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)}
+            onOpenLearningCenter={() => setActiveTab('learning-center')}
+          />
 
-        {/* Mobile Thumb-Friendly Bottom Navigation (Phones & Small Tablets) */}
-        <MobileBottomNav 
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+          {/* Dynamic View Container */}
+          <main id="main-content" className="flex-1 bg-slate-100 pb-24 md:pb-8 min-w-0">
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center min-h-[240px] text-xs font-medium text-slate-500">
+                  Memuat modul akuntansi...
+                </div>
+              }
+            >
+              {renderActiveView()}
+            </Suspense>
+          </main>
+
+          {/* Mobile Thumb-Friendly Bottom Navigation (Phones & Small Tablets) */}
+          <MobileBottomNav 
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+          />
+        </div>
+
+        {/* Accurate Multi-row Transaction Voucher Modal */}
+        <TransactionModal 
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          transactionToEdit={editingTransaction}
+          presetType={modalPresetType}
         />
+
+        {/* SPECTRA Learning Center — BHUMI Interactive Components (Active in Demo Mode Only) */}
+        <BhumiWelcomeModal />
+        <BhumiSpotlightOverlay />
+        <BhumiFloatingGuide />
+        <BhumiVideoPlayerModal />
       </div>
-
-      {/* Accurate Multi-row Transaction Voucher Modal */}
-      <TransactionModal 
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        transactionToEdit={editingTransaction}
-        presetType={modalPresetType}
-      />
-    </div>
+    </TrainingProvider>
   );
 };
 
