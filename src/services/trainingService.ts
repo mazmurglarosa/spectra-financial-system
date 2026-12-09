@@ -31,6 +31,8 @@ export const createInitialTrainingProgress = (): TrainingProgressState => ({
   lastModuleId: null,
   lastStepIndex: 0,
   videoResumeSec: {},
+  motionPreference: 'active',
+  voiceEnabled: false,
   updatedAt: new Date().toISOString()
 });
 

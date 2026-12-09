@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -7,13 +7,18 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
+  EyeOff,
   HelpCircle,
   Minimize2,
+  RotateCw,
+  Sparkles,
+  Volume2,
+  VolumeX,
   X
 } from 'lucide-react';
 import { useTraining } from '../../context/TrainingContext';
 import { BhumiAvatar } from './BhumiAvatar';
-import { BhumiPose } from '../../types/training';
+import { ANIMATION_STATE_LABELS, ANIMATION_STATE_TO_POSE } from '../../data/bhumiRigMeta';
 
 export const BhumiFloatingGuide: React.FC = () => {
   const {
@@ -36,27 +41,66 @@ export const BhumiFloatingGuide: React.FC = () => {
     selectedButtonGuide,
     setSelectedButtonGuide,
     activeTabButtonGuides,
-    resolveDisabledReason
+    resolveDisabledReason,
+    bhumiAnimationState,
+    motionPreference,
+    setMotionPreference,
+    voiceEnabled,
+    isVoiceSpeaking,
+    voiceAvailability,
+    toggleVoiceEnabled,
+    replayStepNarration
   } = useTraining();
 
   const [targetMissing, setTargetMissing] = useState(false);
+  const [targetDirectionDeg, setTargetDirectionDeg] = useState<number | null>(null);
+  const avatarHolderRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!isPracticeActive || !activeStep?.targetSelector) {
       setTargetMissing(false);
+      setTargetDirectionDeg(null);
       return;
     }
     const sel = activeStep.targetSelector;
     setTargetMissing(false);
+
+    const updateAngle = () => {
+      try {
+        const targetEl = document.querySelector(sel);
+        const mascotEl = avatarHolderRef.current;
+        if (targetEl && mascotEl) {
+          const tr = targetEl.getBoundingClientRect();
+          const mr = mascotEl.getBoundingClientRect();
+          if (tr.width > 0 && mr.width > 0) {
+            const dx = tr.left + tr.width / 2 - (mr.left + mr.width / 2);
+            const dy = tr.top + tr.height / 2 - (mr.top + mr.height / 2);
+            setTargetDirectionDeg(Math.round((Math.atan2(dy, dx) * 180) / Math.PI));
+            return;
+          }
+        }
+        setTargetDirectionDeg(null);
+      } catch {
+        setTargetDirectionDeg(null);
+      }
+    };
+
+    const tAngle = setTimeout(updateAngle, 250);
     const t = setTimeout(() => {
       try {
         const el = document.querySelector(sel);
         setTargetMissing(!el);
+        updateAngle();
       } catch {
         setTargetMissing(true);
       }
     }, 1800);
-    return () => clearTimeout(t);
+    window.addEventListener('resize', updateAngle);
+    return () => {
+      clearTimeout(tAngle);
+      clearTimeout(t);
+      window.removeEventListener('resize', updateAngle);
+    };
   }, [isPracticeActive, activeStep?.id, activeStep?.targetSelector]);
 
   if (!isTrainingAvailable) return null;
@@ -94,7 +138,12 @@ export const BhumiFloatingGuide: React.FC = () => {
           {!activeEntry ? (
             <div className="space-y-2.5">
               <div className="flex items-start gap-2.5">
-                <BhumiAvatar pose="guiding" size="sm" />
+                <BhumiAvatar
+                  animationState={isContextualGuideMode ? 'GUIDING' : bhumiAnimationState}
+                  pose="guiding"
+                  size="sm"
+                  motionPreference={motionPreference}
+                />
                 <div>
                   <p className="font-semibold text-slate-900">Sentuh atau klik tombol mana pun di halaman ini untuk membaca penjelasannya (termasuk tombol nonaktif), atau pilih langsung dari daftar kontrol halaman ini:</p>
                 </div>
@@ -128,7 +177,12 @@ export const BhumiFloatingGuide: React.FC = () => {
                 </button>
               </div>
               <div className="flex items-start gap-2.5">
-                <BhumiAvatar pose={disabledReason ? 'thinking' : 'guiding'} size="xs" />
+                <BhumiAvatar
+                  animationState={disabledReason ? 'THINKING' : 'EXPLAINING'}
+                  pose={disabledReason ? 'thinking' : 'guiding'}
+                  size="xs"
+                  motionPreference={motionPreference}
+                />
                 <div>
                   <div className="font-bold text-sm text-[#122342]">{activeEntry.name}</div>
                   <p className="text-slate-600 mt-0.5">{activeEntry.whatItDoes}</p>
@@ -159,39 +213,66 @@ export const BhumiFloatingGuide: React.FC = () => {
 
   if (!isPracticeActive || !activeModule || !activeStep) {
     // Error diagnosis toast/card if triggered outside active guided step
-    if (!activeErrorDiagnosis) return null;
-    return (
-      <div
-        data-bhumi-ui="true"
-        className="fixed z-[56] left-2 right-2 bottom-[66px] md:left-auto md:right-5 md:bottom-5 md:w-[390px] bg-white rounded-2xl border-2 border-amber-400 shadow-2xl p-3.5 animate-fadeIn"
-      >
-        <div className="flex items-start gap-2.5">
-          <BhumiAvatar pose="thinking" size="sm" />
-          <div className="flex-1 min-w-0 text-xs space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-amber-900">{activeErrorDiagnosis.title}</span>
-              <button type="button" onClick={clearErrorDiagnosis} aria-label="Tutup saran kesalahan" className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+    if (activeErrorDiagnosis) {
+      return (
+        <div
+          data-bhumi-ui="true"
+          className="fixed z-[56] left-2 right-2 bottom-[66px] md:left-auto md:right-5 md:bottom-5 md:w-[390px] bg-white rounded-2xl border-2 border-amber-400 shadow-2xl p-3.5 animate-fadeIn"
+        >
+          <div className="flex items-start gap-2.5">
+            <BhumiAvatar animationState="THINKING" pose="thinking" size="sm" motionPreference={motionPreference} />
+            <div className="flex-1 min-w-0 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-amber-900">{activeErrorDiagnosis.title}</span>
+                <button type="button" onClick={clearErrorDiagnosis} aria-label="Tutup saran kesalahan" className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-slate-800 font-medium">{activeErrorDiagnosis.bhumiMessage}</p>
+              <p className="text-[11px] text-slate-600">{activeErrorDiagnosis.fixAction}</p>
             </div>
-            <p className="text-slate-800 font-medium">{activeErrorDiagnosis.bhumiMessage}</p>
-            <p className="text-[11px] text-slate-600">{activeErrorDiagnosis.fixAction}</p>
           </div>
         </div>
-      </div>
-    );
+      );
+    }
+
+    // Transient CELEBRATION / GOODBYE animated badge upon module completion or tutorial exit
+    if ((bhumiAnimationState === 'CELEBRATION' || bhumiAnimationState === 'GOODBYE') && motionPreference !== 'hidden') {
+      const isCeleb = bhumiAnimationState === 'CELEBRATION';
+      return (
+        <div
+          data-bhumi-ui="true"
+          className={`fixed z-[56] left-2 right-2 bottom-[66px] md:left-auto md:right-5 md:bottom-5 md:w-[360px] bg-white rounded-2xl border-2 shadow-2xl p-3 animate-fadeIn ${
+            isCeleb ? 'border-emerald-500' : 'border-sky-400'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <BhumiAvatar
+              animationState={bhumiAnimationState}
+              size="sm"
+              motionPreference={motionPreference}
+            />
+            <div className="text-xs min-w-0">
+              <div className={`font-bold ${isCeleb ? 'text-emerald-800' : 'text-[#122342]'}`}>
+                {isCeleb ? 'Luar Biasa! Modul Selesai' : 'Sampai Jumpa di Sesi Berikutnya!'}
+              </div>
+              <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">
+                {isCeleb
+                  ? 'Progress pelatihan Anda telah tersimpan secara aman di Mode Demo.'
+                  : 'Anda dapat membuka kembali BHUMI kapan saja lewat Learning Center.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return null;
   }
 
   const totalSteps = activeModule.steps.length;
   const isLastStep = activeStepIndex >= totalSteps - 1;
-  const hasErrorState = Boolean(stepFeedbackError || activeErrorDiagnosis);
-
-  let effectivePose: BhumiPose = activeStep.bhumiPose;
-  if (hasErrorState) {
-    effectivePose = 'thinking';
-  } else if (isLastStep && stepValidation.passed) {
-    effectivePose = 'celebration';
-  }
+  const effectivePose = ANIMATION_STATE_TO_POSE[bhumiAnimationState];
 
   // Minimized bar so mobile/desktop tables and keyboards remain 100% clear
   if (isGuideMinimized) {
@@ -202,7 +283,12 @@ export const BhumiFloatingGuide: React.FC = () => {
         style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <BhumiAvatar pose={effectivePose} size="xs" />
+          <BhumiAvatar
+            animationState="MINIMIZED"
+            pose={effectivePose}
+            size="xs"
+            motionPreference={motionPreference}
+          />
           <div className="min-w-0">
             <div className="text-[10px] font-bold text-sky-300 uppercase">
               {activeModule.code} • Langkah {activeStep.stepNumber}/{totalSteps}
@@ -276,12 +362,94 @@ export const BhumiFloatingGuide: React.FC = () => {
       <div className="p-3.5 space-y-2.5 overflow-y-auto text-xs flex-1">
         {/* BHUMI Avatar & Narration */}
         <div className="flex items-start gap-2.5">
-          <BhumiAvatar pose={effectivePose} size="sm" />
-          <div className="flex-1 min-w-0 space-y-1">
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-[#0369A1] border border-sky-200 text-[10px] font-bold">
-              <span>BHUMI {hasErrorState ? '(Memeriksa)' : stepValidation.passed ? '(Siap!)' : '(Memandu)'}</span>
+          {motionPreference !== 'hidden' && (
+            <div ref={avatarHolderRef} className="shrink-0">
+              <BhumiAvatar
+                animationState={bhumiAnimationState}
+                pose={effectivePose}
+                size="sm"
+                motionPreference={motionPreference}
+                targetDirectionDeg={targetDirectionDeg}
+              />
+            </div>
+          )}
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-[#0369A1] border border-sky-200 text-[10px] font-bold">
+                <span>
+                  BHUMI ({ANIMATION_STATE_LABELS[bhumiAnimationState]})
+                </span>
+              </div>
+              {motionPreference === 'hidden' && (
+                <button
+                  type="button"
+                  onClick={() => setMotionPreference('active')}
+                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                >
+                  Tampilkan BHUMI
+                </button>
+              )}
             </div>
             <p className="text-slate-700 leading-relaxed">{activeStep.bhumiNarration}</p>
+
+            {/* Voice Narration & Motion Quick Controls */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10.5px]">
+              {voiceAvailability.supported ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceEnabled}
+                    className={`min-h-[28px] px-2 py-0.5 rounded-md border font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                      voiceEnabled
+                        ? 'bg-[#0F766E] border-teal-600 text-white'
+                        : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {voiceEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+                    <span>{voiceEnabled ? 'Bisukan' : 'Aktifkan Suara'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={replayStepNarration}
+                    className="min-h-[28px] px-2 py-0.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    title="Ulangi Penjelasan Suara"
+                  >
+                    <RotateCw className={`w-3 h-3 ${isVoiceSpeaking ? 'animate-spin text-[#0369A1]' : ''}`} />
+                    <span>Ulangi</span>
+                  </button>
+                </>
+              ) : (
+                <span className="text-slate-400">Suara browser tidak tersedia (narasi teks aktif)</span>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setMotionPreference(
+                    motionPreference === 'active'
+                      ? 'reduced'
+                      : motionPreference === 'reduced'
+                      ? 'hidden'
+                      : 'active'
+                  )
+                }
+                title="Ubah Pengaturan Animasi BHUMI (Aktif / Kurangi / Sembunyikan)"
+                className="min-h-[28px] px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold inline-flex items-center gap-1 cursor-pointer ml-auto"
+              >
+                {motionPreference === 'hidden' ? (
+                  <EyeOff className="w-3 h-3" />
+                ) : (
+                  <Sparkles className="w-3 h-3 text-[#0369A1]" />
+                )}
+                <span>
+                  {motionPreference === 'active'
+                    ? 'Animasi Aktif'
+                    : motionPreference === 'reduced'
+                    ? 'Kurangi Animasi'
+                    : 'BHUMI Disembunyikan'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 

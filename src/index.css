@@ -302,3 +302,108 @@ body {
     margin: 1.5cm 1.5cm 1.5cm 1.5cm;
   }
 }
+
+/* SPECTRA BHUMI ALIVE — GPU-Composited 2.5D Articulated Joint Keyframes */
+.bhumi-rig-part {
+  transform-box: view-box;
+  will-change: transform;
+}
+
+@keyframes bhumiBodyIdle {
+  0%, 100% { transform: translateY(0px) scaleY(1); }
+  50% { transform: translateY(-4px) scaleY(1.012); }
+}
+
+@keyframes bhumiHeadIdle {
+  0%, 100% { transform: rotate(-1.5deg) translateY(0px); }
+  50% { transform: rotate(2.2deg) translateY(-2px); }
+}
+
+@keyframes bhumiArmWave {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(15deg); }
+  40% { transform: rotate(-4deg); }
+  60% { transform: rotate(14deg); }
+  80% { transform: rotate(-2deg); }
+}
+
+@keyframes bhumiArmHipSubtle {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3.5deg); }
+}
+
+@keyframes bhumiArmPoint {
+  0%, 100% { transform: rotate(0deg) translateX(0px); }
+  40% { transform: rotate(-10deg) translateX(-4px); }
+  70% { transform: rotate(-4deg) translateX(-1px); }
+}
+
+@keyframes bhumiHeadNodSuccess {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(5deg) translateY(7px); }
+  50% { transform: rotate(-2deg) translateY(-2px); }
+  75% { transform: rotate(4.5deg) translateY(6px); }
+}
+
+@keyframes bhumiHeadExplain {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0px); }
+  35% { transform: rotate(3deg) translateY(3px); }
+  70% { transform: rotate(-1.5deg) translateY(-1px); }
+}
+
+@keyframes bhumiArmExplain {
+  0%, 100% { transform: rotate(-3deg); }
+  45% { transform: rotate(9deg); }
+}
+
+@keyframes bhumiHeadThinking {
+  0%, 100% { transform: rotate(-4.5deg) translateY(0px); }
+  50% { transform: rotate(1.5deg) translateY(-3px); }
+}
+
+@keyframes bhumiBulbFloat {
+  0%, 100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.55)); }
+  50% { transform: translateY(-9px) scale(1.06); filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.95)); }
+}
+
+@keyframes bhumiCelebrateJump {
+  0%, 100% { transform: translateY(0px) scaleY(1); }
+  18% { transform: translateY(6px) scaleY(0.96); }
+  50% { transform: translateY(-34px) scaleY(1.03); }
+  82% { transform: translateY(4px) scaleY(0.98); }
+}
+
+@keyframes bhumiCelebrateShadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.24; }
+  50% { transform: scaleX(0.68); opacity: 0.1; }
+}
+
+@keyframes bhumiCheerArmL {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes bhumiCheerArmR {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(-9deg); }
+}
+
+@keyframes bhumiLegTuckL {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(8deg) translateY(-4px); }
+}
+
+@keyframes bhumiLegTuckR {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-8deg) translateY(-4px); }
+}
+
+@keyframes bhumiLegShift {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-1.8deg); }
+}
+
+.bhumi-anim-paused *, .bhumi-anim-reduced * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}

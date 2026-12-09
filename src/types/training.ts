@@ -6,6 +6,20 @@ import { TaxEngineWorkspaceState } from '../services/taxEngineService';
 
 export type BhumiPose = 'welcoming' | 'celebration' | 'thinking' | 'guiding';
 
+export type BhumiAnimationState =
+  | 'IDLE'
+  | 'WELCOME'
+  | 'GUIDING'
+  | 'EXPLAINING'
+  | 'THINKING'
+  | 'WAITING'
+  | 'SUCCESS'
+  | 'CELEBRATION'
+  | 'GOODBYE'
+  | 'MINIMIZED';
+
+export type BhumiMotionPreference = 'active' | 'reduced' | 'hidden';
+
 export type TrainingLevelId = 1 | 2 | 3 | 4 | 5;
 
 export type TrainingModuleStatus = 'not_started' | 'reading' | 'practicing' | 'completed';
@@ -146,5 +160,7 @@ export interface TrainingProgressState {
   lastModuleId: string | null;
   lastStepIndex: number;
   videoResumeSec: Record<string, number>;
+  motionPreference?: BhumiMotionPreference;
+  voiceEnabled?: boolean;
   updatedAt: string;
 }

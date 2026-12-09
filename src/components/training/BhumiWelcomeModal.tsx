@@ -1,10 +1,19 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Play, X, ShieldCheck } from 'lucide-react';
+import { BookOpen, Play, ShieldCheck, Volume2, VolumeX, X } from 'lucide-react';
 import { useTraining } from '../../context/TrainingContext';
-import { BhumiAvatar } from './BhumiAvatar';
+import { BhumiAnimatedMascot } from './BhumiAnimatedMascot';
 
 export const BhumiWelcomeModal: React.FC = () => {
-  const { isTrainingAvailable, isWelcomeOpen, chooseWelcomeOption } = useTraining();
+  const {
+    isTrainingAvailable,
+    isWelcomeOpen,
+    chooseWelcomeOption,
+    motionPreference,
+    voiceEnabled,
+    voiceAvailability,
+    toggleVoiceEnabled,
+    replayStepNarration
+  } = useTraining();
 
   useEffect(() => {
     if (!isWelcomeOpen) return;
@@ -48,7 +57,12 @@ export const BhumiWelcomeModal: React.FC = () => {
 
         <div className="p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
-            <BhumiAvatar pose="welcoming" size="lg" />
+            <BhumiAnimatedMascot
+              animationState="WELCOME"
+              pose="welcoming"
+              size="lg"
+              motionPreference={motionPreference}
+            />
             <div className="space-y-2 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
               <p className="font-semibold text-slate-900">
                 “Halo! Perkenalkan, saya <span className="text-[#0369A1] font-bold">BHUMI</span>, teman belajar Anda di SPECTRA.”
@@ -59,6 +73,25 @@ export const BhumiWelcomeModal: React.FC = () => {
               <p>
                 Anda tidak perlu khawatir melakukan kesalahan karena seluruh latihan dilakukan melalui Mode Demo dan tidak memengaruhi data perusahaan. Mari kita mulai.
               </p>
+              {voiceAvailability.supported && (
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!voiceEnabled) {
+                        toggleVoiceEnabled();
+                        setTimeout(replayStepNarration, 120);
+                      } else {
+                        toggleVoiceEnabled();
+                      }
+                    }}
+                    className="min-h-[34px] px-3 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {voiceEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#0369A1]" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
+                    <span>{voiceEnabled ? 'Bisukan Suara' : 'Aktifkan Suara BHUMI'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

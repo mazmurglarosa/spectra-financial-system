@@ -22,7 +22,8 @@ export const BhumiVideoPlayerModal: React.FC = () => {
     closeVideoPlayer,
     progress,
     saveVideoPosition,
-    startModule
+    startModule,
+    motionPreference
   } = useTraining();
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -344,7 +345,12 @@ export const BhumiVideoPlayerModal: React.FC = () => {
             </div>
 
             <div className="md:col-span-6 bg-sky-50/60 border border-sky-200 rounded-xl p-3 flex items-start gap-2.5">
-              <BhumiAvatar pose={episode.posterPose} size="sm" />
+              <BhumiAvatar
+                animationState={isPlaying ? 'EXPLAINING' : 'IDLE'}
+                pose={episode.posterPose}
+                size="sm"
+                motionPreference={motionPreference}
+              />
               <div className="space-y-1">
                 <div className="font-bold text-[#122342]">Catatan BHUMI — Watch &amp; Practice</div>
                 <p className="text-slate-700 leading-relaxed">{episode.bhumiIntroTip}</p>

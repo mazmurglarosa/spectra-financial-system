@@ -4,6 +4,8 @@ import { loadProcurementWorkspace } from '../services/procurementService';
 import { loadLandedCostScenario } from '../services/landedCostService';
 import { loadTaxEngineState } from '../services/taxEngineService';
 import {
+  BhumiAnimationState,
+  BhumiMotionPreference,
   ButtonGuideEntry,
   StepValidationResult,
   TrainingModule,
@@ -13,6 +15,12 @@ import {
   TrainingValidationContext,
   WelcomeChoiceStatus
 } from '../types/training';
+import {
+  getVoiceAvailability,
+  speakBhumiNarration,
+  stopBhumiVoice,
+  VoiceAvailabilityInfo
+} from '../services/bhumiVoiceService';
 import {
   ContextualErrorDiagnosis,
   createBaselineSnapshot,
@@ -70,6 +78,15 @@ interface TrainingContextValue {
   completedModulesCount: number;
   totalModulesCount: number;
   validationCtx: TrainingValidationContext;
+
+  bhumiAnimationState: BhumiAnimationState;
+  motionPreference: BhumiMotionPreference;
+  setMotionPreference: (pref: BhumiMotionPreference) => void;
+  voiceEnabled: boolean;
+  isVoiceSpeaking: boolean;
+  voiceAvailability: VoiceAvailabilityInfo;
+  toggleVoiceEnabled: () => void;
+  replayStepNarration: () => void;
 }
 
 const TrainingContext = createContext<TrainingContextValue | null>(null);
@@ -111,6 +128,15 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
   const [tick, setTick] = useState(0);
   const [stepEnteredAt, setStepEnteredAt] = useState<number>(() => Date.now());
   const domEventsRef = useRef<Record<string, any>>({});
+
+  // BHUMI ALIVE animation state machine & voice controls
+  const [transientState, setTransientState] = useState<'CELEBRATION' | 'GOODBYE' | 'SUCCESS' | null>(null);
+  const [isUserTyping, setIsUserTyping] = useState(false);
+  const [isVoiceSpeaking, setIsVoiceSpeaking] = useState(false);
+  const [voiceAvailability, setVoiceAvailability] = useState<VoiceAvailabilityInfo>(() => getVoiceAvailability());
+  const transientTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevValidationPassedRef = useRef(false);
 
   const procurementWorkspace = useMemo(
     () => loadProcurementWorkspace(isDemoMode),
@@ -154,8 +180,47 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
       setActiveModuleId(null);
       setIsContextualGuideMode(false);
       setActiveVideoId(null);
+      setTransientState(null);
+      stopBhumiVoice();
     }
   }, [isDemoMode, progress.welcomeStatus]);
+
+  // Listen for speech synthesis voices list asynchronously (Chrome/Edge load voices asynchronously)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const refreshVoices = () => setVoiceAvailability(getVoiceAvailability());
+    refreshVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', refreshVoices);
+      stopBhumiVoice();
+    };
+  }, []);
+
+  // Track active user form typing/focus inside Demo Mode to enter calm WAITING animation
+  useEffect(() => {
+    if (!isDemoMode || !activeModuleId) {
+      setIsUserTyping(false);
+      return;
+    }
+
+    const markTyping = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target || target.closest('[data-bhumi-ui="true"]')) return;
+      const tag = target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        setIsUserTyping(true);
+        if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+        typingTimerRef.current = setTimeout(() => setIsUserTyping(false), 3800);
+      }
+    };
+
+    document.addEventListener('input', markTyping, true);
+    return () => {
+      document.removeEventListener('input', markTyping, true);
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    };
+  }, [isDemoMode, activeModuleId]);
 
   // Listen to global app events for real-state validation & error-based learning
   useEffect(() => {
@@ -316,6 +381,8 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
       const clampedIdx = Math.max(0, Math.min(stepIdx, mod.steps.length - 1));
       const step = mod.steps[clampedIdx];
       setBaselineSnapshot(createBaselineSnapshot({ accounts, transactions, procurementWorkspace }));
+      clearTransient();
+      setIsUserTyping(false);
       setStepEnteredAt(Date.now());
       setStepFeedbackError(null);
       setActiveErrorDiagnosis(null);
@@ -350,9 +417,25 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
   }, [progress.lastModuleId, progress.lastStepIndex, startModule]);
 
   const stopPractice = useCallback(() => {
+    stopBhumiVoice();
+    setIsVoiceSpeaking(false);
     setActiveModuleId(null);
     setStepFeedbackError(null);
     setActiveErrorDiagnosis(null);
+    if (transientTimerRef.current) clearTimeout(transientTimerRef.current);
+    setTransientState('GOODBYE');
+    transientTimerRef.current = setTimeout(() => setTransientState(null), 1800);
+  }, []);
+
+  const clearTransient = useCallback(() => {
+    if (transientTimerRef.current) clearTimeout(transientTimerRef.current);
+    setTransientState(null);
+  }, []);
+
+  const triggerTransient = useCallback((state: 'CELEBRATION' | 'GOODBYE' | 'SUCCESS', durationMs: number) => {
+    if (transientTimerRef.current) clearTimeout(transientTimerRef.current);
+    setTransientState(state);
+    transientTimerRef.current = setTimeout(() => setTransientState(null), durationMs);
   }, []);
 
   const goToNextStep = useCallback((): boolean => {
@@ -377,6 +460,8 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
           [activeModule.id]: activeModule.steps.map(s => s.id)
         }
       }));
+      stopBhumiVoice();
+      triggerTransient('CELEBRATION', 3200);
       setActiveModuleId(null);
       setActiveTab('learning-center');
       return true;
@@ -384,6 +469,8 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
 
     const nextIdx = activeStepIndex + 1;
     const nextStep = activeModule.steps[nextIdx];
+    clearTransient();
+    setIsUserTyping(false);
     setBaselineSnapshot(createBaselineSnapshot({ accounts, transactions, procurementWorkspace }));
     setStepEnteredAt(Date.now());
     setActiveStepIndex(nextIdx);
@@ -405,6 +492,7 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
     procurementWorkspace,
     setActiveTab,
     transactions,
+    triggerTransient,
     updateProgress,
     validationCtx
   ]);
@@ -413,6 +501,8 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
     if (!activeModule || activeStepIndex <= 0) return;
     const prevIdx = activeStepIndex - 1;
     const prevStep = activeModule.steps[prevIdx];
+    clearTransient();
+    setIsUserTyping(false);
     setStepFeedbackError(null);
     setActiveErrorDiagnosis(null);
     setStepEnteredAt(Date.now());
@@ -533,6 +623,128 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
     [progress.moduleStatus]
   );
 
+  const motionPreference: BhumiMotionPreference = progress.motionPreference || 'active';
+  const voiceEnabled = Boolean(progress.voiceEnabled);
+
+  const setMotionPreference = useCallback(
+    (pref: BhumiMotionPreference) => {
+      updateProgress(prev => ({ ...prev, motionPreference: pref }));
+    },
+    [updateProgress]
+  );
+
+  const toggleVoiceEnabled = useCallback(() => {
+    const next = !voiceEnabled;
+    updateProgress(prev => ({ ...prev, voiceEnabled: next }));
+    if (!next) {
+      stopBhumiVoice();
+      setIsVoiceSpeaking(false);
+    } else if (activeStep?.bhumiNarration) {
+      speakBhumiNarration(activeStep.bhumiNarration, {
+        onStart: () => setIsVoiceSpeaking(true),
+        onEnd: () => setIsVoiceSpeaking(false)
+      });
+    }
+  }, [activeStep?.bhumiNarration, updateProgress, voiceEnabled]);
+
+  const replayStepNarration = useCallback(() => {
+    const narration =
+      activeErrorDiagnosis?.bhumiMessage ||
+      stepFeedbackError ||
+      activeStep?.bhumiNarration ||
+      '';
+    if (!narration) return;
+    if (!voiceEnabled) {
+      updateProgress(prev => ({ ...prev, voiceEnabled: true }));
+    }
+    speakBhumiNarration(narration, {
+      onStart: () => setIsVoiceSpeaking(true),
+      onEnd: () => setIsVoiceSpeaking(false)
+    });
+  }, [activeErrorDiagnosis?.bhumiMessage, activeStep?.bhumiNarration, stepFeedbackError, updateProgress, voiceEnabled]);
+
+  // Speak step narration when user explicitly enabled voice & step advances cleanly
+  useEffect(() => {
+    if (!isDemoMode || !voiceEnabled || !activeStep?.bhumiNarration) {
+      return;
+    }
+    speakBhumiNarration(activeStep.bhumiNarration, {
+      onStart: () => setIsVoiceSpeaking(true),
+      onEnd: () => setIsVoiceSpeaking(false)
+    });
+    return () => {
+      stopBhumiVoice();
+      setIsVoiceSpeaking(false);
+    };
+  }, [activeStep?.id, isDemoMode, voiceEnabled]);
+
+  // Trigger brief SUCCESS accent when validation transitions false -> true on an action step
+  useEffect(() => {
+    if (!activeModule || !activeStep) {
+      prevValidationPassedRef.current = false;
+      return;
+    }
+    const wasPassed = prevValidationPassedRef.current;
+    prevValidationPassedRef.current = stepValidation.passed;
+    if (!wasPassed && stepValidation.passed && activeStep.requiresAction) {
+      const isLast = activeStepIndex >= activeModule.steps.length - 1;
+      triggerTransient(isLast ? 'CELEBRATION' : 'SUCCESS', isLast ? 2600 : 2000);
+    }
+  }, [activeModule, activeStep, activeStepIndex, stepValidation.passed, triggerTransient]);
+
+  // Trigger THINKING or interrupt running SUCCESS/CELEBRATION cleanly if error arrives
+  useEffect(() => {
+    if (stepFeedbackError || activeErrorDiagnosis) {
+      setTransientState(null);
+      setIsUserTyping(false);
+    }
+  }, [activeErrorDiagnosis, stepFeedbackError]);
+
+  // Deterministic BHUMI ALIVE State Machine
+  const bhumiAnimationState: BhumiAnimationState = useMemo(() => {
+    if (!isDemoMode) return 'IDLE';
+    if (activeModule && activeStep && isGuideMinimized) return 'MINIMIZED';
+    if (transientState) return transientState;
+    if (isWelcomeOpen) return 'WELCOME';
+    if (stepFeedbackError || activeErrorDiagnosis) return 'THINKING';
+    if (isVoiceSpeaking) return 'EXPLAINING';
+
+    if (activeModule && activeStep) {
+      if (stepValidation.passed) {
+        return activeStepIndex >= activeModule.steps.length - 1 ? 'CELEBRATION' : 'SUCCESS';
+      }
+      if (isUserTyping) return 'WAITING';
+      if (activeStep.bhumiPose === 'thinking') return 'THINKING';
+      if (activeStep.targetSelector) return 'GUIDING';
+      return 'EXPLAINING';
+    }
+
+    if (isContextualGuideMode) {
+      if (selectedButtonGuide) {
+        return resolveDisabledReason(selectedButtonGuide) ? 'THINKING' : 'EXPLAINING';
+      }
+      return 'GUIDING';
+    }
+
+    return 'IDLE';
+  }, [
+    activeErrorDiagnosis,
+    activeModule,
+    activeStep,
+    activeStepIndex,
+    isContextualGuideMode,
+    isDemoMode,
+    isGuideMinimized,
+    isUserTyping,
+    isVoiceSpeaking,
+    isWelcomeOpen,
+    resolveDisabledReason,
+    selectedButtonGuide,
+    stepFeedbackError,
+    stepValidation.passed,
+    transientState
+  ]);
+
   const value: TrainingContextValue = {
     isTrainingAvailable: isDemoMode,
     progress,
@@ -572,7 +784,15 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
     getStatusOfModule,
     completedModulesCount,
     totalModulesCount: TRAINING_MODULES.length,
-    validationCtx
+    validationCtx,
+    bhumiAnimationState,
+    motionPreference,
+    setMotionPreference,
+    voiceEnabled,
+    isVoiceSpeaking,
+    voiceAvailability,
+    toggleVoiceEnabled,
+    replayStepNarration
   };
 
   return <TrainingContext.Provider value={value}>{children}</TrainingContext.Provider>;
