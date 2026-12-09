@@ -9,6 +9,7 @@ export type BhumiPose = 'welcoming' | 'celebration' | 'thinking' | 'guiding';
 export type BhumiAnimationState =
   | 'IDLE'
   | 'WELCOME'
+  | 'WALKING'
   | 'GUIDING'
   | 'EXPLAINING'
   | 'THINKING'

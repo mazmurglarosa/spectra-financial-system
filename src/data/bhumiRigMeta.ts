@@ -195,6 +195,7 @@ export const BHUMI_RIG_META: Record<BhumiPose, PoseRigMeta> = {
 export const ANIMATION_STATE_TO_POSE: Record<BhumiAnimationState, BhumiPose> = {
   IDLE: 'welcoming',
   WELCOME: 'welcoming',
+  WALKING: 'welcoming',
   GUIDING: 'guiding',
   EXPLAINING: 'welcoming',
   THINKING: 'thinking',
@@ -208,6 +209,7 @@ export const ANIMATION_STATE_TO_POSE: Record<BhumiAnimationState, BhumiPose> = {
 export const ANIMATION_STATE_LABELS: Record<BhumiAnimationState, string> = {
   IDLE: 'Siap Mendampingi',
   WELCOME: 'Menyambut Anda',
+  WALKING: 'Menghampiri Target',
   GUIDING: 'Menunjuk Langkah',
   EXPLAINING: 'Menjelaskan Materi',
   THINKING: 'Memeriksa Input',

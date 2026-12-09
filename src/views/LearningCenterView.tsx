@@ -142,9 +142,9 @@ export const LearningCenterView: React.FC<{ setActiveTab: (tab: any) => void }> 
             <BhumiAvatar
               animationState={bhumiAnimationState}
               pose="welcoming"
-              size="md"
+              size="lg"
+              variant="free"
               motionPreference={motionPreference}
-              className="border-white/20"
             />
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">

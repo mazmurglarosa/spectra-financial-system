@@ -61,6 +61,7 @@ export const BhumiWelcomeModal: React.FC = () => {
               animationState="WELCOME"
               pose="welcoming"
               size="lg"
+              variant="free"
               motionPreference={motionPreference}
             />
             <div className="space-y-2 text-xs sm:text-[13px] text-slate-700 leading-relaxed">

@@ -5,7 +5,8 @@ import { BhumiAnimatedMascot } from './BhumiAnimatedMascot';
 interface BhumiAvatarProps {
   pose?: BhumiPose;
   animationState?: BhumiAnimationState;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'stage';
+  variant?: 'card' | 'free';
   motionPreference?: BhumiMotionPreference;
   targetDirectionDeg?: number | null;
   className?: string;
@@ -15,6 +16,7 @@ export const BhumiAvatar: React.FC<BhumiAvatarProps> = ({
   pose,
   animationState,
   size = 'md',
+  variant = 'card',
   motionPreference = 'active',
   targetDirectionDeg = null,
   className = ''
@@ -34,6 +36,7 @@ export const BhumiAvatar: React.FC<BhumiAvatarProps> = ({
       animationState={inferredState}
       pose={pose}
       size={size}
+      variant={variant}
       motionPreference={motionPreference}
       targetDirectionDeg={targetDirectionDeg}
       className={className}

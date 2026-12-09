@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -53,54 +53,23 @@ export const BhumiFloatingGuide: React.FC = () => {
   } = useTraining();
 
   const [targetMissing, setTargetMissing] = useState(false);
-  const [targetDirectionDeg, setTargetDirectionDeg] = useState<number | null>(null);
-  const avatarHolderRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!isPracticeActive || !activeStep?.targetSelector) {
       setTargetMissing(false);
-      setTargetDirectionDeg(null);
       return;
     }
     const sel = activeStep.targetSelector;
     setTargetMissing(false);
-
-    const updateAngle = () => {
-      try {
-        const targetEl = document.querySelector(sel);
-        const mascotEl = avatarHolderRef.current;
-        if (targetEl && mascotEl) {
-          const tr = targetEl.getBoundingClientRect();
-          const mr = mascotEl.getBoundingClientRect();
-          if (tr.width > 0 && mr.width > 0) {
-            const dx = tr.left + tr.width / 2 - (mr.left + mr.width / 2);
-            const dy = tr.top + tr.height / 2 - (mr.top + mr.height / 2);
-            setTargetDirectionDeg(Math.round((Math.atan2(dy, dx) * 180) / Math.PI));
-            return;
-          }
-        }
-        setTargetDirectionDeg(null);
-      } catch {
-        setTargetDirectionDeg(null);
-      }
-    };
-
-    const tAngle = setTimeout(updateAngle, 250);
     const t = setTimeout(() => {
       try {
         const el = document.querySelector(sel);
         setTargetMissing(!el);
-        updateAngle();
       } catch {
         setTargetMissing(true);
       }
     }, 1800);
-    window.addEventListener('resize', updateAngle);
-    return () => {
-      clearTimeout(tAngle);
-      clearTimeout(t);
-      window.removeEventListener('resize', updateAngle);
-    };
+    return () => clearTimeout(t);
   }, [isPracticeActive, activeStep?.id, activeStep?.targetSelector]);
 
   if (!isTrainingAvailable) return null;
@@ -137,17 +106,7 @@ export const BhumiFloatingGuide: React.FC = () => {
         <div className="p-3.5 max-h-[55vh] overflow-y-auto space-y-3 text-xs">
           {!activeEntry ? (
             <div className="space-y-2.5">
-              <div className="flex items-start gap-2.5">
-                <BhumiAvatar
-                  animationState={isContextualGuideMode ? 'GUIDING' : bhumiAnimationState}
-                  pose="guiding"
-                  size="sm"
-                  motionPreference={motionPreference}
-                />
-                <div>
-                  <p className="font-semibold text-slate-900">Sentuh atau klik tombol mana pun di halaman ini untuk membaca penjelasannya (termasuk tombol nonaktif), atau pilih langsung dari daftar kontrol halaman ini:</p>
-                </div>
-              </div>
+              <p className="font-semibold text-slate-900">Sentuh atau klik tombol mana pun di halaman ini untuk membaca penjelasannya (termasuk tombol nonaktif), atau pilih langsung dari daftar kontrol halaman ini:</p>
               {activeTabButtonGuides.length > 0 && (
                 <div className="space-y-1">
                   {activeTabButtonGuides.map(entry => (
@@ -176,17 +135,9 @@ export const BhumiFloatingGuide: React.FC = () => {
                   <span>Semua Tombol Halaman Ini</span>
                 </button>
               </div>
-              <div className="flex items-start gap-2.5">
-                <BhumiAvatar
-                  animationState={disabledReason ? 'THINKING' : 'EXPLAINING'}
-                  pose={disabledReason ? 'thinking' : 'guiding'}
-                  size="xs"
-                  motionPreference={motionPreference}
-                />
-                <div>
-                  <div className="font-bold text-sm text-[#122342]">{activeEntry.name}</div>
-                  <p className="text-slate-600 mt-0.5">{activeEntry.whatItDoes}</p>
-                </div>
+              <div>
+                <div className="font-bold text-sm text-[#122342]">{activeEntry.name}</div>
+                <p className="text-slate-600 mt-0.5">{activeEntry.whatItDoes}</p>
               </div>
 
               {disabledReason && (
@@ -217,51 +168,43 @@ export const BhumiFloatingGuide: React.FC = () => {
       return (
         <div
           data-bhumi-ui="true"
+          data-bhumi-panel="true"
           className="fixed z-[56] left-2 right-2 bottom-[66px] md:left-auto md:right-5 md:bottom-5 md:w-[390px] bg-white rounded-2xl border-2 border-amber-400 shadow-2xl p-3.5 animate-fadeIn"
         >
-          <div className="flex items-start gap-2.5">
-            <BhumiAvatar animationState="THINKING" pose="thinking" size="sm" motionPreference={motionPreference} />
-            <div className="flex-1 min-w-0 text-xs space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-amber-900">{activeErrorDiagnosis.title}</span>
-                <button type="button" onClick={clearErrorDiagnosis} aria-label="Tutup saran kesalahan" className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-slate-800 font-medium">{activeErrorDiagnosis.bhumiMessage}</p>
-              <p className="text-[11px] text-slate-600">{activeErrorDiagnosis.fixAction}</p>
+          <div className="flex-1 min-w-0 text-xs space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-amber-900">{activeErrorDiagnosis.title}</span>
+              <button type="button" onClick={clearErrorDiagnosis} aria-label="Tutup saran kesalahan" className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
             </div>
+            <p className="text-slate-800 font-medium">{activeErrorDiagnosis.bhumiMessage}</p>
+            <p className="text-[11px] text-slate-600">{activeErrorDiagnosis.fixAction}</p>
           </div>
         </div>
       );
     }
 
-    // Transient CELEBRATION / GOODBYE animated badge upon module completion or tutorial exit
+    // Transient CELEBRATION / GOODBYE panel paired with Free-Floating BHUMI on Stage
     if ((bhumiAnimationState === 'CELEBRATION' || bhumiAnimationState === 'GOODBYE') && motionPreference !== 'hidden') {
       const isCeleb = bhumiAnimationState === 'CELEBRATION';
       return (
         <div
           data-bhumi-ui="true"
+          data-bhumi-panel="true"
           className={`fixed z-[56] left-2 right-2 bottom-[66px] md:left-auto md:right-5 md:bottom-5 md:w-[360px] bg-white rounded-2xl border-2 shadow-2xl p-3 animate-fadeIn ${
             isCeleb ? 'border-emerald-500' : 'border-sky-400'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <BhumiAvatar
-              animationState={bhumiAnimationState}
-              size="sm"
-              motionPreference={motionPreference}
-            />
-            <div className="text-xs min-w-0">
-              <div className={`font-bold ${isCeleb ? 'text-emerald-800' : 'text-[#122342]'}`}>
-                {isCeleb ? 'Luar Biasa! Modul Selesai' : 'Sampai Jumpa di Sesi Berikutnya!'}
-              </div>
-              <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">
-                {isCeleb
-                  ? 'Progress pelatihan Anda telah tersimpan secara aman di Mode Demo.'
-                  : 'Anda dapat membuka kembali BHUMI kapan saja lewat Learning Center.'}
-              </p>
+          <div className="text-xs min-w-0">
+            <div className={`font-bold ${isCeleb ? 'text-emerald-800' : 'text-[#122342]'}`}>
+              {isCeleb ? 'Luar Biasa! Modul Selesai' : 'Sampai Jumpa di Sesi Berikutnya!'}
             </div>
+            <p className="text-slate-600 text-[11px] mt-0.5 leading-snug">
+              {isCeleb
+                ? 'Progress pelatihan Anda telah tersimpan secara aman di Mode Demo.'
+                : 'Anda dapat membuka kembali BHUMI kapan saja lewat Learning Center.'}
+            </p>
           </div>
         </div>
       );
@@ -358,39 +301,26 @@ export const BhumiFloatingGuide: React.FC = () => {
         </div>
       </div>
 
-      {/* Scrollable Instructional Body */}
+      {/* Scrollable Instructional Body (BHUMI Mascot Floats Free on Stage Outside Panel) */}
       <div className="p-3.5 space-y-2.5 overflow-y-auto text-xs flex-1">
-        {/* BHUMI Avatar & Narration */}
-        <div className="flex items-start gap-2.5">
-          {motionPreference !== 'hidden' && (
-            <div ref={avatarHolderRef} className="shrink-0">
-              <BhumiAvatar
-                animationState={bhumiAnimationState}
-                pose={effectivePose}
-                size="sm"
-                motionPreference={motionPreference}
-                targetDirectionDeg={targetDirectionDeg}
-              />
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-[#0369A1] border border-sky-200 text-[10px] font-bold">
+              <span>
+                BHUMI ({ANIMATION_STATE_LABELS[bhumiAnimationState]})
+              </span>
             </div>
-          )}
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-[#0369A1] border border-sky-200 text-[10px] font-bold">
-                <span>
-                  BHUMI ({ANIMATION_STATE_LABELS[bhumiAnimationState]})
-                </span>
-              </div>
-              {motionPreference === 'hidden' && (
-                <button
-                  type="button"
-                  onClick={() => setMotionPreference('active')}
-                  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
-                >
-                  Tampilkan BHUMI
-                </button>
-              )}
-            </div>
-            <p className="text-slate-700 leading-relaxed">{activeStep.bhumiNarration}</p>
+            {motionPreference === 'hidden' && (
+              <button
+                type="button"
+                onClick={() => setMotionPreference('active')}
+                className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+              >
+                Tampilkan BHUMI
+              </button>
+            )}
+          </div>
+          <p className="text-slate-700 leading-relaxed">{activeStep.bhumiNarration}</p>
 
             {/* Voice Narration & Motion Quick Controls */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10.5px]">
@@ -450,7 +380,6 @@ export const BhumiFloatingGuide: React.FC = () => {
                 </span>
               </button>
             </div>
-          </div>
         </div>
 
         {/* Practice Instruction Card */}

@@ -10,6 +10,7 @@ import { TrainingProvider } from './context/TrainingContext';
 import { BhumiWelcomeModal } from './components/training/BhumiWelcomeModal';
 import { BhumiSpotlightOverlay } from './components/training/BhumiSpotlightOverlay';
 import { BhumiFloatingGuide } from './components/training/BhumiFloatingGuide';
+import { BhumiFreeFloatingStage } from './components/training/BhumiFreeFloatingStage';
 import { BhumiVideoPlayerModal } from './components/training/BhumiVideoPlayerModal';
 
 // Eager critical entry view + Modals
@@ -292,6 +293,7 @@ const MainContent: React.FC = () => {
         {/* SPECTRA Learning Center — BHUMI Interactive Components (Active in Demo Mode Only) */}
         <BhumiWelcomeModal />
         <BhumiSpotlightOverlay />
+        <BhumiFreeFloatingStage />
         <BhumiFloatingGuide />
         <BhumiVideoPlayerModal />
       </div>
