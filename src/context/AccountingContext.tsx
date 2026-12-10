@@ -741,6 +741,58 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     });
   }, []);
 
+  // 2B. Sinkronisasi Branding Publik Login/Booting dari Server (sebelum login & saat logout/keluar Demo)
+  useEffect(() => {
+    if (isDemoModeActive() || isDemoMode || currentUser) return;
+    if (typeof window === 'undefined') return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/system/branding', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json') || cancelled || isDemoModeActive()) return;
+        const json = await res.json();
+        const branding = json?.branding;
+        if (!branding || typeof branding !== 'object' || cancelled || isDemoModeActive()) return;
+
+        setSettings(prev => {
+          const merged: CompanySettings = {
+            ...prev,
+            companyName: branding.companyName || prev.companyName,
+            loginBgImage: branding.loginBgImage ?? prev.loginBgImage,
+            loginQuote: branding.loginQuote ?? prev.loginQuote,
+            loginSubtitle: branding.loginSubtitle ?? prev.loginSubtitle,
+            loginOverlayDarkness: branding.loginOverlayDarkness ?? prev.loginOverlayDarkness,
+            loginBgPosX: branding.loginBgPosX ?? prev.loginBgPosX,
+            loginBgPosY: branding.loginBgPosY ?? prev.loginBgPosY,
+            loginBgZoom: branding.loginBgZoom ?? prev.loginBgZoom,
+            bootingBgImage: branding.bootingBgImage ?? prev.bootingBgImage,
+            bootingOverlayDarkness: branding.bootingOverlayDarkness ?? prev.bootingOverlayDarkness,
+            bootingBgPosX: branding.bootingBgPosX ?? prev.bootingBgPosX,
+            bootingBgPosY: branding.bootingBgPosY ?? prev.bootingBgPosY,
+            bootingBgZoom: branding.bootingBgZoom ?? prev.bootingBgZoom,
+            loginLogoUrl: branding.loginLogoUrl ?? prev.loginLogoUrl,
+            loginLogoHeight: branding.loginLogoHeight ?? prev.loginLogoHeight
+          };
+          try {
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
+      } catch {
+        // Fallback aman ke localStorage / defaultAccounts jika offline
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, isDemoMode]);
+
   // 3. Automatic Initial Sync from Supabase Cloud after authentication (With Non-Destructive Auto-Preservation)
   useEffect(() => {
     if (isDemoModeActive() || isDemoMode || !currentUser) return;

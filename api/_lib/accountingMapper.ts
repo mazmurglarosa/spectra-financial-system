@@ -258,6 +258,15 @@ export function mapDbCompanySettingsToCompanySettings(r: any): CompanySettings {
     };
   }
 
+  const toFiniteNumber = (val: any): number | undefined => {
+    if (val === null || val === undefined || val === '') return undefined;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  const normalizeDarkness = (val: any): 'dark' | 'medium' | 'light' | undefined => {
+    return val === 'dark' || val === 'medium' || val === 'light' ? val : undefined;
+  };
+
   return {
     companyName: r.company_name || '',
     businessType: r.business_type || '',
@@ -275,7 +284,21 @@ export function mapDbCompanySettingsToCompanySettings(r: any): CompanySettings {
     preparerName: r.preparer_name || undefined,
     preparerTitle: r.preparer_title || undefined,
     approverName: r.approver_name || undefined,
-    approverTitle: r.approver_title || undefined
+    approverTitle: r.approver_title || undefined,
+    loginBgImage: r.login_bg_image || undefined,
+    loginQuote: r.login_quote || undefined,
+    loginSubtitle: r.login_subtitle || undefined,
+    loginOverlayDarkness: normalizeDarkness(r.login_overlay_darkness),
+    loginBgPosX: toFiniteNumber(r.login_bg_pos_x),
+    loginBgPosY: toFiniteNumber(r.login_bg_pos_y),
+    loginBgZoom: toFiniteNumber(r.login_bg_zoom),
+    bootingBgImage: r.booting_bg_image || undefined,
+    bootingOverlayDarkness: normalizeDarkness(r.booting_overlay_darkness),
+    bootingBgPosX: toFiniteNumber(r.booting_bg_pos_x),
+    bootingBgPosY: toFiniteNumber(r.booting_bg_pos_y),
+    bootingBgZoom: toFiniteNumber(r.booting_bg_zoom),
+    loginLogoUrl: r.login_logo_url || undefined,
+    loginLogoHeight: toFiniteNumber(r.login_logo_height)
   };
 }
 
@@ -284,7 +307,7 @@ export function mapCompanySettingsToDb(s: any): any {
     throw new Error('Data konfigurasi perusahaan tidak valid.');
   }
 
-  return {
+  const row: Record<string, any> = {
     id: 'primary',
     company_name: String(s.companyName || s.company_name || '').trim(),
     business_type: String(s.businessType || s.business_type || '').trim(),
@@ -305,4 +328,30 @@ export function mapCompanySettingsToDb(s: any): any {
     approver_title: s.approverTitle || s.approver_title ? String(s.approverTitle || s.approver_title).trim() : null,
     updated_at: new Date().toISOString()
   };
+
+  // Pertahankan atau perbarui kolom Web Appearance tanpa menghapus konfigurasi yang tidak dikirim
+  const assignOptional = (col: string, val: any, asStringNum = false) => {
+    if (val === undefined) return;
+    row[col] = val === null ? null : asStringNum ? String(val) : val;
+  };
+
+  assignOptional('login_bg_image', s.loginBgImage ?? s.login_bg_image);
+  assignOptional('login_quote', s.loginQuote ?? s.login_quote);
+  assignOptional('login_subtitle', s.loginSubtitle ?? s.login_subtitle);
+  assignOptional('login_overlay_darkness', s.loginOverlayDarkness ?? s.login_overlay_darkness);
+  assignOptional('login_bg_pos_x', s.loginBgPosX ?? s.login_bg_pos_x, true);
+  assignOptional('login_bg_pos_y', s.loginBgPosY ?? s.login_bg_pos_y, true);
+  assignOptional('login_bg_zoom', s.loginBgZoom ?? s.login_bg_zoom, true);
+  assignOptional('booting_bg_image', s.bootingBgImage ?? s.booting_bg_image);
+  assignOptional('booting_overlay_darkness', s.bootingOverlayDarkness ?? s.booting_overlay_darkness);
+  assignOptional('booting_bg_pos_x', s.bootingBgPosX ?? s.booting_bg_pos_x, true);
+  assignOptional('booting_bg_pos_y', s.bootingBgPosY ?? s.booting_bg_pos_y, true);
+  assignOptional('booting_bg_zoom', s.bootingBgZoom ?? s.booting_bg_zoom, true);
+  assignOptional('login_logo_url', s.loginLogoUrl ?? s.login_logo_url);
+  if ((s.loginLogoHeight ?? s.login_logo_height) !== undefined) {
+    const h = Number(s.loginLogoHeight ?? s.login_logo_height);
+    if (Number.isFinite(h) && h > 0) row.login_logo_height = Math.round(h);
+  }
+
+  return row;
 }
