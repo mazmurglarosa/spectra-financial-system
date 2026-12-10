@@ -737,13 +737,18 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
     }
   }, [activeModule, activeStep, activeStepIndex, stepValidation.passed, triggerTransient]);
 
-  // Trigger THINKING or interrupt running SUCCESS/CELEBRATION cleanly if error arrives
+  // Trigger THINKING or interrupt running SUCCESS/CELEBRATION cleanly if error arrives,
+  // and speak contextual error guidance if user enabled BHUMI voice.
+  const activeErrorCode = activeErrorDiagnosis?.code || null;
   useEffect(() => {
     if (stepFeedbackError || activeErrorDiagnosis) {
       setTransientState(null);
       setIsUserTyping(false);
     }
-  }, [activeErrorDiagnosis, stepFeedbackError]);
+    if (isDemoMode && voiceEnabled && activeErrorDiagnosis?.bhumiMessage) {
+      triggerSpeak(activeErrorDiagnosis.bhumiMessage, mapErrorCodeToClipId(activeErrorDiagnosis.code));
+    }
+  }, [activeErrorCode, activeErrorDiagnosis?.bhumiMessage, isDemoMode, mapErrorCodeToClipId, stepFeedbackError, triggerSpeak, voiceEnabled]);
 
   // Deterministic BHUMI ALIVE State Machine
   const bhumiAnimationState: BhumiAnimationState = useMemo(() => {

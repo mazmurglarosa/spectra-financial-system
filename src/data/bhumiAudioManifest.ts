@@ -1,4 +1,4 @@
-// Auto-generated offline MIT Piper voice pack manifest for BHUMI
+// Auto-generated offline CC-BY-4.0 / CC0 Pocket-TTS Indonesian voice pack manifest for BHUMI
 export const BHUMI_PRERENDERED_CLIPS: ReadonlySet<string> = new Set([
   'welcome',
   'err-empty-amount',

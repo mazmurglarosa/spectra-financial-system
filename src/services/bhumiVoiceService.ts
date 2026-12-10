@@ -58,7 +58,7 @@ export function getVoiceAvailability(): VoiceAvailabilityInfo {
   return {
     supported: hasAudio || ttsSupported,
     indonesianVoiceFound: hasAudio || Boolean(preferred),
-    voiceName: hasAudio ? 'BHUMI Neural Voice (Offline Pack)' : preferred?.name || null,
+    voiceName: hasAudio ? 'BHUMI Natural Voice (Indonesian Neural Pack)' : preferred?.name || null,
     prerecordedSupported: hasAudio
   };
 }
@@ -88,9 +88,12 @@ function cleanupAudioElement(audio: HTMLAudioElement | null): void {
   audio.onplay = null;
   audio.onended = null;
   audio.onerror = null;
+  audio.onpause = null;
   try {
+    audio.volume = 0;
     audio.pause();
     audio.currentTime = 0;
+    audio.src = '';
   } catch {
     // Ignore pause errors during teardown
   }
