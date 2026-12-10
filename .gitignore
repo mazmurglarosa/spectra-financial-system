@@ -48,6 +48,7 @@ Logbook_Perubahan_Sistem_SPECTRA.xlsx
 *.docx
 *.xlsx
 TAMBAHAN/
+exports/
 
 # Local inspection and staging runner scripts
 scripts/inspect_*

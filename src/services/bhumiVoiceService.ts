@@ -1,97 +1,272 @@
-/**
- * Optional zero-cost Indonesian voice narration via browser Web Speech API (speechSynthesis).
- * Never autoplays without explicit user activation and degrades gracefully if no voice is available.
- */
+import { resolveBhumiAudioClipUrl } from '../data/bhumiAudioManifest';
 
 export interface VoiceAvailabilityInfo {
   supported: boolean;
-  hasIndonesianVoice: boolean;
-  selectedVoiceName: string | null;
+  indonesianVoiceFound: boolean;
+  voiceName: string | null;
+  prerecordedSupported: boolean;
 }
 
-function pickBestIndonesianVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const idVoices = voices.filter(v => v.lang.toLowerCase().startsWith('id'));
-  if (!idVoices.length) return null;
+export interface BhumiSpeakCallbacks {
+  clipId?: string | null;
+  onStart?: () => void;
+  onEnd?: () => void;
+  onError?: () => void;
+}
 
-  // Prefer natural-sounding online/neural Indonesian voices when available
-  const preferredPatterns = [
-    /google\s+bahasa\s+indonesia/i,
-    /gadis.*natural/i,
-    /ardi.*natural/i,
-    /natural/i,
-    /online/i
+let activeAudioEl: HTMLAudioElement | null = null;
+let speechSessionToken = 0;
+let isCurrentlyPlaying = false;
+const prefetchedUrls = new Set<string>();
+
+function hasSpeechSynthesis(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    typeof window.SpeechSynthesisUtterance !== 'undefined'
+  );
+}
+
+function selectPreferredIndonesianVoice(): SpeechSynthesisVoice | null {
+  if (!hasSpeechSynthesis()) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (voices.length === 0) return null;
+
+  const idVoices = voices.filter(v => v.lang.toLowerCase().startsWith('id'));
+  if (idVoices.length === 0) return null;
+
+  const priority = [
+    (v: SpeechSynthesisVoice) => /google/i.test(v.name) && /bahasa indonesia|id/i.test(v.name + v.lang),
+    (v: SpeechSynthesisVoice) => /natural|online/i.test(v.name) && /gadis|ardi/i.test(v.name),
+    (v: SpeechSynthesisVoice) => /female|gadis|damayanti|laksmi|sari|ayu/i.test(v.name),
+    (v: SpeechSynthesisVoice) => v.lang.toLowerCase() === 'id-id',
+    () => true
   ];
-  for (const pat of preferredPatterns) {
-    const match = idVoices.find(v => pat.test(v.name));
+
+  for (const matcher of priority) {
+    const match = idVoices.find(matcher);
     if (match) return match;
   }
   return idVoices[0];
 }
 
 export function getVoiceAvailability(): VoiceAvailabilityInfo {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return { supported: false, hasIndonesianVoice: false, selectedVoiceName: null };
-  }
-  const voices = window.speechSynthesis.getVoices() || [];
-  const best = pickBestIndonesianVoice(voices);
+  const hasAudio = typeof window !== 'undefined' && typeof window.Audio !== 'undefined';
+  const ttsSupported = hasSpeechSynthesis();
+  const preferred = selectPreferredIndonesianVoice();
+
   return {
-    supported: true,
-    hasIndonesianVoice: Boolean(best),
-    selectedVoiceName: best?.name || null
+    supported: hasAudio || ttsSupported,
+    indonesianVoiceFound: hasAudio || Boolean(preferred),
+    voiceName: hasAudio ? 'BHUMI Neural Voice (Offline Pack)' : preferred?.name || null,
+    prerecordedSupported: hasAudio
   };
 }
 
+export function isBhumiVoicePlaying(): boolean {
+  return isCurrentlyPlaying;
+}
+
+export function prefetchBhumiAudioClip(clipId?: string | null): void {
+  if (typeof window === 'undefined' || !clipId) return;
+  const url = resolveBhumiAudioClipUrl(clipId);
+  if (!url || prefetchedUrls.has(url)) return;
+  prefetchedUrls.add(url);
+  try {
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'audio';
+    link.href = url;
+    document.head?.appendChild(link);
+  } catch {
+    // Best-effort prefetch
+  }
+}
+
+function cleanupAudioElement(audio: HTMLAudioElement | null): void {
+  if (!audio) return;
+  audio.onplay = null;
+  audio.onended = null;
+  audio.onerror = null;
+  try {
+    audio.pause();
+    audio.currentTime = 0;
+  } catch {
+    // Ignore pause errors during teardown
+  }
+}
+
 export function stopBhumiVoice(): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  speechSessionToken += 1;
+  isCurrentlyPlaying = false;
+  if (activeAudioEl) {
+    cleanupAudioElement(activeAudioEl);
+    activeAudioEl = null;
+  }
+  if (hasSpeechSynthesis()) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
+  }
+}
+
+function normalizeTextForFallbackTts(rawText: string): string {
+  return rawText
+    .replace(/[“”"]/g, '')
+    .replace(/—/g, ', ')
+    .replace(/->/g, ' menuju ')
+    .replace(/SPECTRA/g, 'Spektra')
+    .replace(/BHUMI/g, 'Bumi')
+    .replace(/\bRp\s?/g, 'rupiah ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function splitIntoNaturalChunks(text: string): string[] {
+  const cleaned = normalizeTextForFallbackTts(text);
+  if (!cleaned) return [];
+  const rawSentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (rawSentences.length === 0) return [cleaned];
+
+  // Merge ultra-short fragments so speech flows naturally without robotic chops
+  const chunks: string[] = [];
+  for (const s of rawSentences) {
+    if (chunks.length > 0 && chunks[chunks.length - 1].length + s.length < 150) {
+      chunks[chunks.length - 1] += ' ' + s;
+    } else {
+      chunks.push(s);
+    }
+  }
+  return chunks;
+}
+
+function speakWithBrowserFallback(rawText: string, token: number, callbacks?: BhumiSpeakCallbacks): boolean {
+  if (!hasSpeechSynthesis()) {
+    isCurrentlyPlaying = false;
+    callbacks?.onError?.();
+    return false;
+  }
+
+  const chunks = splitIntoNaturalChunks(rawText);
+  if (chunks.length === 0) {
+    isCurrentlyPlaying = false;
+    callbacks?.onEnd?.();
+    return false;
+  }
+
   try {
     window.speechSynthesis.cancel();
+    const preferredVoice = selectPreferredIndonesianVoice();
+    let startedNotified = false;
+
+    const speakNext = (idx: number) => {
+      if (token !== speechSessionToken) return;
+      if (idx >= chunks.length) {
+        isCurrentlyPlaying = false;
+        callbacks?.onEnd?.();
+        return;
+      }
+
+      const utterance = new window.SpeechSynthesisUtterance(chunks[idx]);
+      utterance.lang = 'id-ID';
+      utterance.rate = 0.99;
+      utterance.pitch = 1.08;
+      utterance.volume = 0.96;
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+
+      utterance.onstart = () => {
+        if (token !== speechSessionToken) return;
+        isCurrentlyPlaying = true;
+        if (!startedNotified) {
+          startedNotified = true;
+          callbacks?.onStart?.();
+        }
+      };
+
+      utterance.onend = () => {
+        if (token !== speechSessionToken) return;
+        speakNext(idx + 1);
+      };
+
+      utterance.onerror = () => {
+        if (token !== speechSessionToken) return;
+        isCurrentlyPlaying = false;
+        callbacks?.onError?.();
+      };
+
+      window.speechSynthesis.speak(utterance);
+    };
+
+    speakNext(0);
+    return true;
   } catch {
-    // Ignore browser speech cancellation failures
+    isCurrentlyPlaying = false;
+    callbacks?.onError?.();
+    return false;
   }
 }
 
 export function speakBhumiNarration(
   text: string,
-  callbacks?: {
-    onStart?: () => void;
-    onEnd?: () => void;
-  }
+  callbacks?: BhumiSpeakCallbacks
 ): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    callbacks?.onEnd?.();
-    return false;
-  }
   const cleanText = String(text || '').trim();
-  if (!cleanText) {
-    callbacks?.onEnd?.();
-    return false;
-  }
+  if (!cleanText) return false;
 
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    const voices = window.speechSynthesis.getVoices() || [];
-    const best = pickBestIndonesianVoice(voices);
-    if (best) {
-      utterance.voice = best;
-      utterance.lang = best.lang;
-    } else {
-      utterance.lang = 'id-ID';
+  stopBhumiVoice();
+  const token = ++speechSessionToken;
+  const clipUrl = resolveBhumiAudioClipUrl(callbacks?.clipId);
+
+  if (clipUrl && typeof window !== 'undefined' && typeof window.Audio !== 'undefined') {
+    try {
+      const audio = new window.Audio(clipUrl);
+      audio.preload = 'auto';
+      audio.volume = 0.96;
+      activeAudioEl = audio;
+
+      let fallbackTriggered = false;
+      const triggerFallback = () => {
+        if (fallbackTriggered || token !== speechSessionToken) return;
+        fallbackTriggered = true;
+        cleanupAudioElement(audio);
+        if (activeAudioEl === audio) activeAudioEl = null;
+        speakWithBrowserFallback(cleanText, token, callbacks);
+      };
+
+      audio.onplay = () => {
+        if (token !== speechSessionToken) {
+          cleanupAudioElement(audio);
+          return;
+        }
+        isCurrentlyPlaying = true;
+        callbacks?.onStart?.();
+      };
+
+      audio.onended = () => {
+        if (token !== speechSessionToken) return;
+        isCurrentlyPlaying = false;
+        if (activeAudioEl === audio) activeAudioEl = null;
+        callbacks?.onEnd?.();
+      };
+
+      audio.onerror = triggerFallback;
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(triggerFallback);
+      }
+      return true;
+    } catch {
+      return speakWithBrowserFallback(cleanText, token, callbacks);
     }
-    // Natural, clear professional cadence (not overly robotic or childish)
-    utterance.rate = 0.98;
-    utterance.pitch = 1.02;
-    utterance.volume = 0.95;
-
-    utterance.onstart = () => callbacks?.onStart?.();
-    utterance.onend = () => callbacks?.onEnd?.();
-    utterance.onerror = () => callbacks?.onEnd?.();
-
-    window.speechSynthesis.speak(utterance);
-    return true;
-  } catch {
-    callbacks?.onEnd?.();
-    return false;
   }
+
+  return speakWithBrowserFallback(cleanText, token, callbacks);
 }

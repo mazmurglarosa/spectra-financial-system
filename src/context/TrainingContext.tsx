@@ -16,7 +16,9 @@ import {
   WelcomeChoiceStatus
 } from '../types/training';
 import {
+  BhumiSpeakCallbacks,
   getVoiceAvailability,
+  prefetchBhumiAudioClip,
   speakBhumiNarration,
   stopBhumiVoice,
   VoiceAvailabilityInfo
@@ -540,9 +542,13 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
       if (choice === 'basics') {
         startModule('mod-01', 0);
       } else if (choice === 'catalog') {
+        stopBhumiVoice();
+        setIsVoiceSpeaking(false);
         updateProgress(prev => ({ ...prev, welcomeStatus: 'started' }));
         setActiveTab('learning-center');
       } else {
+        stopBhumiVoice();
+        setIsVoiceSpeaking(false);
         updateProgress(prev => ({
           ...prev,
           welcomeStatus: prev.welcomeStatus === 'unseen' ? ('dismissed' as WelcomeChoiceStatus) : prev.welcomeStatus
@@ -625,6 +631,29 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
 
   const motionPreference: BhumiMotionPreference = progress.motionPreference || 'active';
   const voiceEnabled = Boolean(progress.voiceEnabled);
+  const skipAutoSpeakStepRef = useRef<string | null>(null);
+
+  const mapErrorCodeToClipId = useCallback((code?: string | null): string | null => {
+    switch (code) {
+      case 'ERR_EMPTY_AMOUNT': return 'err-empty-amount';
+      case 'ERR_MISSING_ACCOUNT': return 'err-missing-account';
+      case 'ERR_UNBALANCED_JOURNAL': return 'err-unbalanced-journal';
+      case 'ERR_INSUFFICIENT_STOCK': return 'err-insufficient-stock';
+      case 'ERR_APPROVAL_OR_ROLE': return 'err-approval-or-role';
+      case 'ERR_UNVERIFIED_HS_CODE': return 'err-unverified-hs-code';
+      default: return null;
+    }
+  }, []);
+
+  const triggerSpeak = useCallback((text: string, clipId?: string | null) => {
+    const cb: BhumiSpeakCallbacks = {
+      clipId,
+      onStart: () => setIsVoiceSpeaking(true),
+      onEnd: () => setIsVoiceSpeaking(false),
+      onError: () => setIsVoiceSpeaking(false)
+    };
+    speakBhumiNarration(text, cb);
+  }, []);
 
   const setMotionPreference = useCallback(
     (pref: BhumiMotionPreference) => {
@@ -637,41 +666,57 @@ export const TrainingProvider: React.FC<TrainingProviderProps> = ({
     const next = !voiceEnabled;
     updateProgress(prev => ({ ...prev, voiceEnabled: next }));
     if (!next) {
+      skipAutoSpeakStepRef.current = null;
       stopBhumiVoice();
       setIsVoiceSpeaking(false);
-    } else if (activeStep?.bhumiNarration) {
-      speakBhumiNarration(activeStep.bhumiNarration, {
-        onStart: () => setIsVoiceSpeaking(true),
-        onEnd: () => setIsVoiceSpeaking(false)
-      });
+    } else if (isWelcomeOpen && !activeStep) {
+      triggerSpeak(
+        'Halo semuanya! Kenalin, aku BHUMI, teman belajar kamu di SPECTRA. Aku bakal bantu kamu memahami cara mencatat transaksi, mengelola pengadaan, menghitung pajak, memantau persediaan, sampai membaca laporan keuangan. Tenang aja, nggak perlu takut salah—semua latihan berjalan aman di Mode Demo dan nggak memengaruhi data perusahaan asli. Yuk, kita mulai!',
+        'welcome'
+      );
     }
-  }, [activeStep?.bhumiNarration, updateProgress, voiceEnabled]);
+  }, [activeStep, isWelcomeOpen, triggerSpeak, updateProgress, voiceEnabled]);
 
   const replayStepNarration = useCallback(() => {
+    const clipId = activeErrorDiagnosis
+      ? mapErrorCodeToClipId(activeErrorDiagnosis.code)
+      : activeStep
+      ? activeStep.id
+      : isWelcomeOpen
+      ? 'welcome'
+      : null;
     const narration =
       activeErrorDiagnosis?.bhumiMessage ||
       stepFeedbackError ||
       activeStep?.bhumiNarration ||
-      '';
+      (isWelcomeOpen
+        ? 'Halo semuanya! Kenalin, aku BHUMI, teman belajar kamu di SPECTRA. Yuk, kita mulai!'
+        : '');
     if (!narration) return;
-    if (!voiceEnabled) {
+    if (!voiceEnabled && activeStep?.id) {
+      skipAutoSpeakStepRef.current = activeStep.id;
+      updateProgress(prev => ({ ...prev, voiceEnabled: true }));
+    } else if (!voiceEnabled) {
       updateProgress(prev => ({ ...prev, voiceEnabled: true }));
     }
-    speakBhumiNarration(narration, {
-      onStart: () => setIsVoiceSpeaking(true),
-      onEnd: () => setIsVoiceSpeaking(false)
-    });
-  }, [activeErrorDiagnosis?.bhumiMessage, activeStep?.bhumiNarration, stepFeedbackError, updateProgress, voiceEnabled]);
+    triggerSpeak(narration, clipId);
+  }, [activeErrorDiagnosis, activeStep, isWelcomeOpen, mapErrorCodeToClipId, stepFeedbackError, triggerSpeak, updateProgress, voiceEnabled]);
 
-  // Speak step narration when user explicitly enabled voice & step advances cleanly
+  // Speak step narration when user explicitly enabled voice & step advances cleanly (never restarts on unrelated UI re-renders)
   useEffect(() => {
     if (!isDemoMode || !voiceEnabled || !activeStep?.bhumiNarration) {
       return;
     }
-    speakBhumiNarration(activeStep.bhumiNarration, {
-      onStart: () => setIsVoiceSpeaking(true),
-      onEnd: () => setIsVoiceSpeaking(false)
-    });
+    if (skipAutoSpeakStepRef.current === activeStep.id) {
+      skipAutoSpeakStepRef.current = null;
+    } else {
+      triggerSpeak(activeStep.bhumiNarration, activeStep.id);
+    }
+    // Prefetch next step MP3 cleanly while user practices current step
+    const nextStep = activeModule?.steps[activeStepIndex + 1];
+    if (nextStep) {
+      prefetchBhumiAudioClip(nextStep.id);
+    }
     return () => {
       stopBhumiVoice();
       setIsVoiceSpeaking(false);

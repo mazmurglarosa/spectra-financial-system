@@ -66,13 +66,13 @@ export const BhumiWelcomeModal: React.FC = () => {
             />
             <div className="space-y-2 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
               <p className="font-semibold text-slate-900">
-                “Halo! Perkenalkan, saya <span className="text-[#0369A1] font-bold">BHUMI</span>, teman belajar Anda di SPECTRA.”
+                “Halo semuanya! Kenalin, aku <span className="text-[#0369A1] font-bold">BHUMI</span>, teman belajar kamu di SPECTRA.”
               </p>
               <p>
-                Saya akan membantu Anda memahami cara mencatat transaksi, mengelola pengadaan, menghitung pajak, mengelola persediaan, serta membaca laporan keuangan.
+                Aku bakal bantu kamu memahami cara mencatat transaksi, mengelola pengadaan, menghitung pajak, memantau persediaan, sampai membaca laporan keuangan.
               </p>
               <p>
-                Anda tidak perlu khawatir melakukan kesalahan karena seluruh latihan dilakukan melalui Mode Demo dan tidak memengaruhi data perusahaan. Mari kita mulai.
+                Tenang aja, nggak perlu takut salah—semua latihan berjalan aman di Mode Demo dan nggak memengaruhi data perusahaan asli. Yuk, kita mulai!
               </p>
               {voiceAvailability.supported && (
                 <div className="pt-1 flex flex-wrap items-center gap-2">
@@ -81,7 +81,6 @@ export const BhumiWelcomeModal: React.FC = () => {
                     onClick={() => {
                       if (!voiceEnabled) {
                         toggleVoiceEnabled();
-                        setTimeout(replayStepNarration, 120);
                       } else {
                         toggleVoiceEnabled();
                       }

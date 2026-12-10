@@ -18,7 +18,7 @@ import {
 import { useAccounting } from '../context/AccountingContext';
 import { useTraining } from '../context/TrainingContext';
 import { TRAINING_MODULES } from '../data/trainingModules';
-import { VIDEO_EPISODES } from '../data/videoEpisodes';
+import { OFFICIAL_INTRO_VIDEO, VIDEO_EPISODES } from '../data/videoEpisodes';
 import { BUTTON_GUIDE_CATALOG, GLOSSARY_TERMS } from '../data/buttonGuideCatalog';
 import { exportUserGuideAsHtml } from '../services/trainingService';
 import { BhumiAvatar } from '../components/training/BhumiAvatar';
@@ -165,6 +165,14 @@ export const LearningCenterView: React.FC<{ setActiveTab: (tab: any) => void }> 
           <div className="flex flex-wrap gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => openVideoPlayer(OFFICIAL_INTRO_VIDEO.id)}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>Tonton Video Pengenalan</span>
+            </button>
+            <button
+              type="button"
               onClick={resumeLastModule}
               className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0369A1] hover:bg-[#075985] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
@@ -295,7 +303,7 @@ export const LearningCenterView: React.FC<{ setActiveTab: (tab: any) => void }> 
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: 'curriculum', label: 'Kurikulum & Praktik (21 Modul)', icon: GraduationCap },
-            { id: 'videos', label: 'Video Tutorial (5 Episode)', icon: Video },
+            { id: 'videos', label: 'Video Pengenalan & Tutorial (6)', icon: Video },
             { id: 'guide', label: 'Panduan Pengguna & Screenshot', icon: FileText },
             { id: 'buttons-glossary', label: 'Panduan Tombol & Glosarium', icon: HelpCircle }
           ].map(t => {
@@ -426,7 +434,34 @@ export const LearningCenterView: React.FC<{ setActiveTab: (tab: any) => void }> 
           <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-start gap-3 text-xs text-slate-700">
             <BhumiAvatar pose="guiding" size="xs" />
             <div>
-              <strong>Video Watch &amp; Practice (Rekaman Mode Demo Aktual + Subtitle Bahasa Indonesia):</strong> Klik <em>Putar Video</em> lalu klik <strong>Buka Halaman Praktik</strong> pada pemutar video untuk membuka halaman SPECTRA langsung sambil mempertahankan video sebagai Floating Player. Catatan teknis: audio suara narator otomatis tidak disertakan agar ringan &amp; bebas biaya API; seluruh penjelasan narasi tersedia lengkap melalui subtitle bahasa Indonesia yang tersinkronisasi.
+              <strong>Video Watch &amp; Practice (Mode Demo + Subtitle Bahasa Indonesia):</strong> Video pengenalan resmi dilengkapi suara narasi BHUMI &amp; musik latar corporate, sedangkan Episode 01–05 menampilkan rekaman Mode Demo interaktif bersubtitle bahasa Indonesia. Klik <strong>Buka Halaman Praktik</strong> pada pemutar video untuk membuka halaman SPECTRA sambil mempertahankan video sebagai Floating Player.
+            </div>
+          </div>
+
+          {/* Featured Official Intro Video Card */}
+          <div className="bg-linear-to-r from-[#122342] to-[#0369A1] text-white rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <BhumiAvatar pose="welcoming" size="md" variant="free" />
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded bg-[#0F766E] text-white uppercase">{OFFICIAL_INTRO_VIDEO.code}</span>
+                  <span className="text-sky-200">2 Menit 32 Detik • Audio Narasi BHUMI + Subtitle ID</span>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold">{OFFICIAL_INTRO_VIDEO.title}</h3>
+                <p className="text-xs text-slate-200 leading-relaxed max-w-2xl">
+                  {OFFICIAL_INTRO_VIDEO.description}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openVideoPlayer(OFFICIAL_INTRO_VIDEO.id)}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-white hover:bg-sky-50 text-[#122342] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Play className="w-4 h-4 text-[#0369A1]" />
+                <span>Tonton Video Pengenalan</span>
+              </button>
             </div>
           </div>
 

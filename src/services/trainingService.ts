@@ -125,7 +125,7 @@ export function diagnoseTrainingErrorText(rawMessage: string): ContextualErrorDi
     return {
       code: 'ERR_EMPTY_AMOUNT',
       title: 'Nominal Transaksi Belum Terisi',
-      bhumiMessage: 'Masukkan nominal transaksi sebelum melanjutkan.',
+      bhumiMessage: 'Hmm, nominal transaksinya masih kosong nih. Coba isi angka yang lebih besar dari nol dulu ya sebelum lanjut.',
       fixAction: 'Isi kolom nominal angka lebih besar dari 0 pada formulir atau baris item.'
     };
   }
@@ -133,7 +133,7 @@ export function diagnoseTrainingErrorText(rawMessage: string): ContextualErrorDi
     return {
       code: 'ERR_MISSING_ACCOUNT',
       title: 'Akun COA Belum Dipilih',
-      bhumiMessage: 'Pilih akun yang sesuai dengan tujuan transaksi ini.',
+      bhumiMessage: 'Oke, akun COA-nya belum dipilih nih. Yuk pilih akun detail yang sesuai sama tujuan transaksi ini.',
       fixAction: 'Gunakan dropdown akun detail (bukan Header) pada baris Debit dan Kredit.'
     };
   }
@@ -141,7 +141,7 @@ export function diagnoseTrainingErrorText(rawMessage: string): ContextualErrorDi
     return {
       code: 'ERR_UNBALANCED_JOURNAL',
       title: 'Jurnal Debit dan Kredit Belum Seimbang',
-      bhumiMessage: 'Jumlah debit dan kredit belum sama. Periksa kembali nominal setiap akun.',
+      bhumiMessage: 'Hmm, sepertinya debit dan kreditnya belum seimbang. Coba kita periksa lagi nominal setiap akun supaya selisihnya nol.',
       fixAction: 'Pastikan Total Debit = Total Kredit agar selisih bernilai Rp 0 sebelum menyimpan.'
     };
   }
@@ -149,7 +149,7 @@ export function diagnoseTrainingErrorText(rawMessage: string): ContextualErrorDi
     return {
       code: 'ERR_INSUFFICIENT_STOCK',
       title: 'Stok Gudang Asal Tidak Mencukupi',
-      bhumiMessage: 'Jumlah yang ingin dikirim melebihi stok tersedia pada gudang asal.',
+      bhumiMessage: 'Wah, jumlah yang mau dikirim melebihi stok yang tersedia di gudang asal! Coba cek lagi sisa unitnya ya.',
       fixAction: 'Periksa angka Available pada gudang asal (misal Gudang A: 400 unit) dan kirim <= jumlah tersebut.'
     };
   }
@@ -157,7 +157,7 @@ export function diagnoseTrainingErrorText(rawMessage: string): ContextualErrorDi
     return {
       code: 'ERR_APPROVAL_OR_ROLE',
       title: 'Tahapan Persetujuan / Kewenangan Peran Belum Terpenuhi',
-      bhumiMessage: 'Pengadaan belum memenuhi tahapan persetujuan yang diwajibkan.',
+      bhumiMessage: 'Sebentar, pengadaan ini belum memenuhi tahap persetujuan yang diwajibkan SOP. Yuk cek peran aktif di Uji Peran Demo dulu.',
       fixAction: 'Periksa pemegang peran aktif pada "Uji Peran Demo" (misal CFO untuk review finansial, CEO untuk persetujuan final) tanpa melewati SOP A.3–A.4.'
     };
   }
@@ -165,7 +165,7 @@ export function diagnoseTrainingErrorText(rawMessage: string): ContextualErrorDi
     return {
       code: 'ERR_UNVERIFIED_HS_CODE',
       title: 'HS Code / Referensi Tarif Belum Terverifikasi',
-      bhumiMessage: 'Klasifikasi barang belum dapat dipastikan. Periksa HS Code sebelum menggunakan hasil perhitungan untuk keputusan resmi.',
+      bhumiMessage: 'Hmm, klasifikasi barangnya belum bisa dipastikan. Yuk periksa dulu HS Code dan status tarifnya di Tax Intelligence sebelum dipakai untuk keputusan resmi.',
       fixAction: 'Pastikan tarif berstatus VERIFIED_ACTIVE di Tax Intelligence; referensi UNKNOWN tidak boleh dianggap 0%.'
     };
   }

@@ -5,13 +5,23 @@ import {
   Minimize2,
   Pause,
   Play,
+  RotateCcw,
   Sliders,
   Sparkles,
+  Volume2,
+  VolumeX,
   X
 } from 'lucide-react';
 import { useTraining } from '../../context/TrainingContext';
-import { VIDEO_EPISODES } from '../../data/videoEpisodes';
+import { OFFICIAL_INTRO_VIDEO, VIDEO_EPISODES } from '../../data/videoEpisodes';
 import { BhumiAvatar } from './BhumiAvatar';
+
+function formatTimestampSec(secRaw: number): string {
+  const s = Math.max(0, Math.floor(secRaw));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
 
 export const BhumiVideoPlayerModal: React.FC = () => {
   const {
@@ -29,13 +39,14 @@ export const BhumiVideoPlayerModal: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
   const [showSubtitles, setShowSubtitles] = useState<boolean>(true);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [activeCueText, setActiveCueText] = useState<string>('');
   const [vttCues, setVttCues] = useState<{ start: number; end: number; text: string }[]>([]);
 
-  const episode = VIDEO_EPISODES.find(e => e.id === activeVideoId) || null;
+  const episode = [OFFICIAL_INTRO_VIDEO, ...VIDEO_EPISODES].find(e => e.id === activeVideoId) || null;
 
   // Fetch & parse WebVTT cleanly so synchronized Indonesian subtitles always render visibly
   useEffect(() => {
@@ -95,10 +106,14 @@ export const BhumiVideoPlayerModal: React.FC = () => {
 
   // Update active subtitle & playback speed
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = speed;
+    const v = videoRef.current;
+    if (!v) return;
+    v.playbackRate = speed;
+    v.muted = isMuted;
+    if (v.textTracks && v.textTracks.length > 0) {
+      v.textTracks[0].mode = 'hidden';
     }
-  }, [speed, episode?.id]);
+  }, [isMuted, showSubtitles, speed, episode?.id]);
 
   useEffect(() => {
     if (!showSubtitles) {
@@ -115,8 +130,11 @@ export const BhumiVideoPlayerModal: React.FC = () => {
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
-      v.play().catch(() => {});
-      setIsPlaying(true);
+      v.play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {
+          setIsPlaying(false);
+        });
     } else {
       v.pause();
       setIsPlaying(false);
@@ -129,6 +147,17 @@ export const BhumiVideoPlayerModal: React.FC = () => {
     v.currentTime = sec;
     setCurrentTime(sec);
     saveVideoPosition(episode.id, sec);
+  };
+
+  const replayVideo = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = 0;
+    setCurrentTime(0);
+    saveVideoPosition(episode.id, 0);
+    v.play()
+      .then(() => setIsPlaying(true))
+      .catch(() => setIsPlaying(false));
   };
 
   const requestFullscreen = () => {
@@ -229,6 +258,9 @@ export const BhumiVideoPlayerModal: React.FC = () => {
               onLoadedMetadata={() => {
                 if (videoRef.current) {
                   setDuration(videoRef.current.duration || episode.durationSec);
+                  if (videoRef.current.textTracks && videoRef.current.textTracks.length > 0) {
+                    videoRef.current.textTracks[0].mode = 'hidden';
+                  }
                 }
               }}
               onTimeUpdate={() => {
@@ -271,12 +303,35 @@ export const BhumiVideoPlayerModal: React.FC = () => {
                 <span>{isPlaying ? 'Jeda' : 'Putar'}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={replayVideo}
+                title="Putar Ulang dari Awal"
+                className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Ulang</span>
+              </button>
+
               <span className="font-mono text-slate-600 tabular-nums">
-                {Math.floor(currentTime)}d / {Math.floor(duration || episode.durationSec)}d
+                {formatTimestampSec(currentTime)} / {formatTimestampSec(duration || episode.durationSec)}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsMuted(m => !m)}
+                aria-label={isMuted ? 'Aktifkan audio video' : 'Bisukan audio video'}
+                className={`min-h-[36px] px-2.5 py-1 rounded-lg border font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                  isMuted
+                    ? 'bg-amber-50 border-amber-300 text-amber-800'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <span>{isMuted ? 'Bisukan' : 'Suara'}</span>
+              </button>
               <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1">
                 <Sliders className="w-3.5 h-3.5 text-slate-500" />
                 <select
@@ -338,7 +393,7 @@ export const BhumiVideoPlayerModal: React.FC = () => {
                     className="w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-sky-50 border border-slate-200 flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <span className="font-medium text-slate-800">{ch.label}</span>
-                    <span className="font-mono text-[11px] text-[#0369A1] font-bold shrink-0">0:{String(ch.timeSec).padStart(2, '0')}</span>
+                    <span className="font-mono text-[11px] text-[#0369A1] font-bold shrink-0">{formatTimestampSec(ch.timeSec)}</span>
                   </button>
                 ))}
               </div>

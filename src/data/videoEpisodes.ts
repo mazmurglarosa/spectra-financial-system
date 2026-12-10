@@ -104,3 +104,31 @@ export const VIDEO_EPISODES: VideoEpisode[] = [
     ]
   }
 ];
+
+export const OFFICIAL_INTRO_VIDEO: VideoEpisode = {
+  id: 'vid-00-intro',
+  code: 'VIDEO PENGENALAN RESMI',
+  level: 1,
+  title: 'Kenali SPECTRA dalam 3 Menit',
+  description:
+    'Video pengenalan resmi PT Nirwana Bhumi Energi (Meet SPECTRA with BHUMI): alur terpadu Dashboard Keuangan, Auto Record, Procurement SOP A.1–B.7, Kalkulator Harga & Pajak, serta belajar aman di Mode Demo.',
+  durationSec: 152,
+  videoUrl: './videos/demo/spectra-official-intro.mp4',
+  subtitleUrl: './videos/demo/spectra-official-intro.vtt',
+  posterPose: 'welcoming',
+  relatedModuleIds: ['mod-01', 'mod-02', 'mod-03', 'mod-08', 'mod-17', 'mod-21'],
+  practiceModuleId: 'mod-01',
+  bhumiIntroTip:
+    'Tonton video resmi berdurasi ±2,5 menit ini untuk memahami alur besar SPECTRA dari awal sampai akhir sebelum mulai latihan praktik.',
+  bhumiOutroSummary:
+    'SPECTRA — Smarter Finance. Simpler Workflow. Klik "Buka Halaman Praktik" untuk mulai dari Modul 01!',
+  chapters: [
+    { timeSec: 0, label: 'Scene 01 — Opening & Perkenalan BHUMI' },
+    { timeSec: 18, label: 'Scene 02 — Apa Itu SPECTRA & Dashboard Keuangan' },
+    { timeSec: 42, label: 'Scene 03 — Auto Record, Jurnal & Laporan PSAK' },
+    { timeSec: 64, label: 'Scene 04 — Procurement & Pergudangan Real-Time' },
+    { timeSec: 86, label: 'Scene 05 — Kalkulator Harga, Pajak & Tax Intelligence' },
+    { timeSec: 107, label: 'Scene 06 — Belajar Aman di Mode Demo & Learning Center' },
+    { timeSec: 127, label: 'Scene 07 — Ringkasan & Penutup' }
+  ]
+};
