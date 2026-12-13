@@ -1,0 +1,23 @@
+# Exclude raw source assets, local backups, exports, test suites, and local configs from Vercel uploads
+maskot/
+suplay/
+exports/
+scripts/
+supabase/
+docs/
+.github/
+.agents/
+Sikeu lama/
+TAMBAHAN/
+playwright-report/
+test-results/
+.env
+.env.*
+*.docx
+*.xlsx
+inspect_*.js
+parse_*.js
+dump_*.js
+accounts_extracted.json
+coa_dump.json
+test_*.ts

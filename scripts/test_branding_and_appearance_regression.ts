@@ -149,6 +149,21 @@ async function run() {
   await systemRouter(reqPost, resPost);
   assert.equal(resPost._status, 405);
 
+  // 3. Verify training & multimedia files NEVER mutate company_settings or login appearance
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const trainingFiles = [
+    'src/context/TrainingContext.tsx',
+    'src/components/training/BhumiVideoPlayerModal.tsx',
+    'src/components/training/BhumiFloatingGuide.tsx',
+    'src/services/bhumiVoiceService.ts',
+    'src/data/videoEpisodes.ts'
+  ];
+  for (const rel of trainingFiles) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    assert.equal(/loginBgImage|bootingBgImage|company_settings|updateSettings/.test(src), false, `${rel} must never touch main appearance settings`);
+  }
+
   console.log('ALL BRANDING & APPEARANCE REGRESSION CHECKS PASSED');
 }
 

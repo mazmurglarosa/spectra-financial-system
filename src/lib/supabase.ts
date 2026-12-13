@@ -531,7 +531,7 @@ export async function syncPullAllFromSupabase(): Promise<{
     // 1. Pull Accounts (Always ordered by code ascending: 10000 -> 50000+)
     const { data: rawAccounts, error: accErr } = await client
       .from('accounts')
-      .select('*')
+      .select('id, code, name, category, category_name, pos, sn, debet_awal, kredit_awal, description, is_header')
       .order('code', { ascending: true });
     if (accErr) throw new Error(`Accounts pull error: ${accErr.message}`);
 
@@ -550,7 +550,10 @@ export async function syncPullAllFromSupabase(): Promise<{
     })).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })) : undefined;
 
     // 2. Pull Transactions
-    const { data: rawTx, error: txErr } = await client.from('transactions').select('*').order('date', { ascending: true });
+    const { data: rawTx, error: txErr } = await client
+      .from('transactions')
+      .select('id, date, ref_number, type, description, lines, total_debit, total_credit, partner, created_at, updated_at')
+      .order('date', { ascending: true });
     if (txErr) throw new Error(`Transactions pull error: ${txErr.message}`);
 
     const transactions: Transaction[] | undefined = rawTx ? rawTx.map(r => ({
@@ -568,7 +571,9 @@ export async function syncPullAllFromSupabase(): Promise<{
     })) : undefined;
 
     // 3. Pull Contacts
-    const { data: rawContacts } = await client.from('contacts').select('*');
+    const { data: rawContacts } = await client
+      .from('contacts')
+      .select('id, code, name, type, phone, balance');
     const contacts: Contact[] | undefined = rawContacts ? rawContacts.map(r => ({
       id: r.id,
       code: r.code,
@@ -579,7 +584,11 @@ export async function syncPullAllFromSupabase(): Promise<{
     })) : undefined;
 
     // 4. Pull Settings
-    const { data: rawSettings } = await client.from('company_settings').select('*').eq('id', 'primary').maybeSingle();
+    const { data: rawSettings } = await client
+      .from('company_settings')
+      .select('id, company_name, business_type, fiscal_period, fiscal_year, currency, tax_rate_percent, address, phone, email, director_name, director_title, accountant_name, accountant_title, preparer_name, preparer_title, approver_name, approver_title, login_bg_image, login_quote, login_subtitle, login_overlay_darkness, login_bg_pos_x, login_bg_pos_y, login_bg_zoom, booting_bg_image, booting_overlay_darkness, booting_bg_pos_x, booting_bg_pos_y, booting_bg_zoom, login_logo_url, login_logo_height')
+      .eq('id', 'primary')
+      .maybeSingle();
     let settings: CompanySettings | undefined;
     if (rawSettings) {
       settings = {
